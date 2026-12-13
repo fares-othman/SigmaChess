@@ -25,3 +25,5 @@ For a fresh Flutter checkout run `python prepare_flutter.py`, then `cd client` a
 - db/reference contains the two SQLite attachments extracted from the database guide. Never apply them as MySQL migrations.
 - docs/source-manifest.csv records the input hashes of all 58 files before changes. The numbered final guides take precedence over Past Design and Past Architecture. The course assignment is tracked separately from product scope.
 - docs/sessions.csv records daily targets and evidence. docs/screens.csv covers 92 states in four platform/language combinations. Keep unverified states pending.
+
+For the 58 original inputs see [restore instructions](sources/README.md). Read the [v1 move contract](docs/protocol.md) before integrating the next game route.
