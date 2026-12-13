@@ -1,0 +1,206 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'account.dart';
+import 'board.dart';
+import 'move_history.dart';
+import 'config.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if(connected) await Supabase.initialize(url:authUrl,anonKey:publicKey);
+  runApp(MaterialApp(title:'Chess Studio',debugShowCheckedModeBanner:false,
+    theme:ThemeData(useMaterial3:true,scaffoldBackgroundColor:paper,
+      colorScheme:ColorScheme.fromSeed(seedColor:pine,primary:pine,surface:paper)),
+    home:const Studio()));
+}
+
+class Studio extends StatefulWidget {
+  const Studio({super.key});
+  @override
+  State<Studio> createState()=>_StudioState();
+}
+
+class _StudioState extends State<Studio> {
+  Map<String,dynamic>? game;
+  String name='Guest', selected='', mode='ai', error='';
+  int rating=1200, step=5, epoch=0;
+  bool working=false, polling=false;
+  Timer? timer;
+  StreamSubscription<AuthState>? sub;
+  String? uid;
+  final code=TextEditingController();
+
+  @override
+  void initState(){
+    super.initState();
+    if(connected){
+      sub=Supabase.instance.client.auth.onAuthStateChange.listen((event){
+        final id=event.session?.user.id;
+        if(uid==id)return;
+        epoch++;
+        setState((){uid=id;game=null;selected='';name='Guest';error='';working=false;});
+        if(id!=null) loadProfile();
+      });
+      timer=Timer.periodic(const Duration(seconds:3),(_)=>refreshGame());
+    }
+  }
+  @override
+  void dispose(){timer?.cancel();sub?.cancel();code.dispose();super.dispose();}
+
+  Future<void> loadProfile() async {
+    final stamp=epoch;
+    try {
+      final profile=await request('/me');
+      if(mounted && epoch==stamp)setState((){
+        name=profile['name'];rating=profile['rating'];game=profile['game'];error='';
+      });
+    } catch(e){if(mounted && epoch==stamp)setState(()=>error=e.toString());}
+  }
+  Future<void> refreshGame() async {
+    final g=game, stamp=epoch;
+    if(working||polling||g==null||!['waiting','playing'].contains(g['state']))return;
+    polling=true;
+    try{
+      final fresh=await request('/games/${g["id"]}');
+      if(mounted && stamp==epoch && !working)setState((){
+        if(g['fen']!=fresh['fen'])selected='';
+        game=fresh;error='';
+      });
+    }catch(e){if(mounted&&stamp==epoch)setState(()=>error=e.toString());}
+    finally{polling=false;}
+  }
+  Future<void> update(String path, Map<String,dynamic> body) async{
+    if(working)return;
+    final stamp=++epoch;
+    setState((){working=true;error='';});
+    try{
+      final data=await request(path,body:body);
+      if(mounted && epoch==stamp)setState((){game=data;selected='';});
+    }catch(e){if(mounted&&epoch==stamp)setState(()=>error=e.toString());}
+    finally{if(mounted&&epoch==stamp)setState(()=>working=false);}
+  }
+  Future<void> account() async{
+    await showDialog(context:context,builder:(_)=>const AccountForm());
+  }
+  Future<void> start({bool join=false}) async{
+    if(uid==null){await account();return;}
+    if(join && code.text.trim().isEmpty){setState(()=>error='Enter an invitation code.');return;}
+    await update('/games',{'mode':mode,'code':join?code.text.trim():''});
+  }
+  Future<void> tapSquare(String sq) async{
+    final g=game;
+    if(g==null||working||g['state']!='playing')return;
+    if((g['fen'] as String).split(' ')[1]!=(g['myWhite']?'w':'b'))return;
+    final legal=List<String>.from(g['legal']);
+    final candidates=legal.where((m)=>m.startsWith('$selected$sq')&&selected.isNotEmpty).toList();
+    if(candidates.isEmpty){setState(()=>selected=legal.any((m)=>m.startsWith(sq))?sq:'');return;}
+    String? move=candidates.first;
+    if(candidates.length>1){
+      move=await showDialog<String>(context:context,builder:(c)=>SimpleDialog(title:const Text('Promote pawn'),
+        children:[for(final m in candidates) SimpleDialogOption(onPressed:()=>Navigator.pop(c,m),
+          child:Text({'q':'Queen','r':'Rook','b':'Bishop','n':'Knight'}[m[4]]!))]));
+    }
+    if(move!=null && mounted && game?['fen']==g['fen']){
+      await update('/games/${g["id"]}/move',{'uci':move,'ply':g['moves'].length});
+    }
+  }
+  Future<void> leave() async{
+    final g=game!;
+    final waiting=g['state']=='waiting';
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+      title:Text(waiting?'Cancel search or invitation?':'Resign this game?'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Keep playing')),
+        FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Confirm'))]));
+    if(ok==true && mounted)await update('/games/${g["id"]}/leave',{});
+  }
+
+  Widget player(String who,bool dark)=>Padding(padding:const EdgeInsets.symmetric(vertical:10),
+    child:Row(children:[CircleAvatar(radius:15,backgroundColor:dark?pine:cream,
+      child:Image.asset('assets/pieces/${dark?"w":"b"}N.png',height:22)),
+      const SizedBox(width:9),Expanded(child:Text(who,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700))),
+      Text(dark?'Black':'White',style:const TextStyle(color:Color(0xff516c61)))]));
+
+  Widget boardPanel(){
+    final g=game, moves=g==null?studyMoves.take(step).toList():List<String>.from(g['moves']);
+    final flipped=g!=null && g['myWhite']==false;
+    final white=g?['white'] as String? ?? 'White pieces', black=g?['black'] as String? ?? 'Black pieces';
+    final targets=selected.isEmpty?<String>{}:List<String>.from(g?['legal']??[]).where((m)=>m.startsWith(selected)).map((m)=>m.substring(2,4)).toSet();
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      player(flipped?white:black,!flipped),ChessBoard(fen:g?['fen']??study[step],flipped:flipped,
+        selected:selected,targets:targets,lastMove:moves.isEmpty?'':moves.last,onSquare:g==null?null:tapSquare),
+      player(flipped?black:white,flipped),
+      if(g==null) Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+        const Flexible(child:Text('Ruy López · Opening preview')),
+        IconButton(tooltip:'Previous move',onPressed:step==0?null:()=>setState(()=>step--),icon:const Icon(Icons.chevron_left)),
+        IconButton(tooltip:'Next move',onPressed:step==5?null:()=>setState(()=>step++),icon:const Icon(Icons.chevron_right))]),
+    ]);
+  }
+
+  Widget modes(){
+    const labels={'random':'Random opponent','friend':'Challenge a friend','ai':'Studio AI'};
+    const details={'random':'Rated matchmaking','friend':'Private invitation','ai':'Practice match'};
+    const icons={'random':Icons.shuffle,'friend':Icons.people_outline,'ai':Icons.memory};
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      const Text('New game',style:TextStyle(fontSize:29,fontFamily:'serif',color:pine)),
+      const SizedBox(height:18),
+      for(final key in labels.keys) Padding(padding:const EdgeInsets.only(bottom:9),
+        child:Material(color:mode==key?pine:Colors.white,borderRadius:BorderRadius.circular(14),
+          child:ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
+            side:BorderSide(color:mode==key?pine:const Color(0xffd4dcd3))),onTap:()=>setState(()=>mode=key),
+            textColor:mode==key?Colors.white:pine,iconColor:mode==key?cream:pine,leading:Icon(icons[key]),
+            title:Text(labels[key]!),subtitle:Text(details[key]!,style:TextStyle(color:mode==key?cream:Colors.black54)),
+            trailing:Icon(mode==key?Icons.radio_button_checked:Icons.radio_button_off,size:18)))),
+      const SizedBox(height:7),
+      FilledButton(onPressed:working?null:()=>start(),child:Text({'ai':'Play Studio AI','friend':'Create invitation','random':'Find opponent'}[mode]!)),
+      if(mode=='friend') ...[const SizedBox(height:12),TextField(controller:code,decoration:InputDecoration(
+        labelText:'Invitation code',suffixIcon:IconButton(tooltip:'Join game',onPressed:working?null:()=>start(join:true),icon:const Icon(Icons.arrow_forward))))],
+    ]);
+  }
+
+  Widget gamePanel(){
+    final g=game!;
+    final waiting=g['state']=='waiting', ended=['finished','cancelled'].contains(g['state']);
+    final moves=List<String>.from(g['moves']);
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Text(waiting?'Waiting for opponent':ended?'Game complete':'Match details',style:const TextStyle(fontSize:28,fontFamily:'serif',color:pine)),
+      const SizedBox(height:12),Text(waiting?(g['code']==null?'Looking for another player…':'Share this invitation code'):
+        ended?(g['result']??'Cancelled'):((g['fen'] as String).split(' ')[1]=='w'?'White to move':'Black to move')),
+      if(g['code']!=null) ListTile(contentPadding:EdgeInsets.zero,title:SelectableText(g['code']),
+        trailing:IconButton(tooltip:'Copy code',onPressed:()=>Clipboard.setData(ClipboardData(text:g['code'])),icon:const Icon(Icons.copy))),
+      if (moves.isNotEmpty) MoveHistory(moves: moves),
+      const SizedBox(height:22),
+      if(ended) FilledButton(onPressed:()async{setState(()=>game=null);await loadProfile();},child:const Text('Back to play'))
+      else OutlinedButton(onPressed:working?null:leave,child:Text(waiting?'Cancel':'Resign')),
+    ]);
+  }
+  @override
+  Widget build(BuildContext context){
+    return Scaffold(body:SafeArea(child:Column(children:[
+      Container(color:pine,padding:const EdgeInsets.symmetric(horizontal:18,vertical:10),
+        child:Row(children:[
+          Image.asset('assets/pieces/wN.png',width:33),const SizedBox(width:8),
+          const Expanded(child:Text('Chess Studio',style:TextStyle(fontFamily:'serif',color:Colors.white,fontSize:23))),
+          if(uid!=null)Flexible(child:Text('$name · $rating',overflow:TextOverflow.ellipsis,style:const TextStyle(color:cream))),
+          TextButton(onPressed:uid==null?account:()=>Supabase.instance.client.auth.signOut(),
+            child:Text(uid==null?'Sign in':'Sign out',style:const TextStyle(color:cream)))])),
+      Expanded(child:LayoutBuilder(builder:(context,c){
+        final wide=c.maxWidth>=760;
+        final panel=Container(padding:const EdgeInsets.all(22),
+          decoration:BoxDecoration(color:const Color(0xffefefe5),borderRadius:BorderRadius.circular(18)),
+          child:game==null?modes():gamePanel());
+        return SingleChildScrollView(padding:EdgeInsets.symmetric(horizontal:wide?36:16,vertical:22),
+          child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:1080),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(game==null?'Play chess':'Game room',style:TextStyle(fontFamily:'serif',fontSize:wide?48:38,color:pine)),
+              if(error.isNotEmpty)Text(error,style:TextStyle(color:Theme.of(context).colorScheme.error)),
+              if(working)const LinearProgressIndicator(),
+              if(wide) Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Expanded(flex:6,child:boardPanel()),const SizedBox(width:30),
+                Expanded(flex:4,child:Padding(padding:const EdgeInsets.only(top:14),child:panel))])
+              else ...[if(game==null)panel,boardPanel(),if(game!=null)panel],
+            ]))));
+      }))])));
+  }
+}
