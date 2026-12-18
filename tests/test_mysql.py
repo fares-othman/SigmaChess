@@ -1,0 +1,232 @@
+"""Run on a disposable, initialized schema ending in _test."""
+
+from concurrent.futures import ThreadPoolExecutor
+import os
+import secrets
+from unittest import TestCase, skipUnless
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+import pymysql
+
+from server.api import app
+from server.database import db, one
+from server.rules import CONTROLS
+
+
+@skipUnless(
+    os.getenv("MYSQL_DATABASE", "").endswith("_test"),
+    "Requires dedicated MySQL _test database",
+)
+class MySQLIntegration(TestCase):
+    def setUp(self):
+        self.api = TestClient(app)
+        self.codes = {}
+        for p in [
+            patch.dict(os.environ, CODE_SECRET=secrets.token_hex(32)),
+            patch(
+                "server.auth.deliver",
+                lambda email, code, purpose: self.codes.update({email: code}),
+            ),
+        ]:
+            p.start()
+            self.addCleanup(p.stop)
+        self.suffix = secrets.token_hex(6)
+
+    def post(self, path, payload, actor=None, status=200):
+        r = self.api.post("/v1/" + path, json=payload, headers=actor or {})
+        self.assertEqual(r.status_code, status, r.text)
+        return r.json()
+
+    def register(self, tag):
+        user = tag + self.suffix
+        req = dict(
+            username=user,
+            email=user + "@example.org",
+            firstName="فارس",
+            lastName="Test",
+            password="only-in-test-123",
+            birthDate="2005-03-07",
+            country="Egypt",
+        )
+        self.post("auth/register", req, status=201)
+        return req
+
+    def verify(self, req):
+        email = req["email"]
+        token = self.post("auth/verify", dict(email=email, code=self.codes[email]))[
+            "token"
+        ]
+        return {"Authorization": "Bearer " + token}
+
+    def account(self, tag):
+        return self.verify(self.register(tag))
+
+    def get(self, path, actor, status=200):
+        r = self.api.get("/v1/" + path, headers=actor)
+        self.assertEqual(r.status_code, status, r.text)
+        return r.json()
+
+    def test_database(self):
+        with db() as c:
+            self.assertTrue(one(c, "SELECT VERSION() AS v")["v"].startswith("8.4."))
+            c.execute("SELECT * FROM time_controls ORDER BY time_control_id")
+            self.assertEqual(
+                [
+                    (r["initial_seconds"] * 1000, int(r["increment_seconds"] * 1000))
+                    for r in c.fetchall()
+                ],
+                [(r["initialMs"], r["incrementMs"]) for r in CONTROLS],
+            )
+            self.assertEqual(
+                one(
+                    c,
+                    """SELECT COUNT(*) n FROM information_schema.tables
+                WHERE table_schema=database() AND table_type='BASE TABLE'""",
+                )["n"],
+                23,
+            )
+            self.assertEqual(
+                one(
+                    c,
+                    "SELECT COUNT(*) n FROM information_schema.views WHERE table_schema=database()",
+                )["n"],
+                10,
+            )
+
+    def test_credentials(self):
+        req = self.register("auth")
+        self.post("auth/register", req, status=409)
+        login = dict(login=req["username"], password=req["password"])
+        self.post("auth/login", login, status=401)
+        email = req["email"]
+        code = self.codes[email]
+        self.post(
+            "auth/verify",
+            dict(email=email, code="000000" if code != "000000" else "111111"),
+            status=400,
+        )
+        h = self.verify(req)
+        self.post("auth/verify", dict(email=email, code=code), status=400)
+        profile = self.get("me", h)
+        self.assertEqual(profile["first_name"], "فارس")
+        self.assertEqual(list(profile["ratings"].values()), [1000] * 6)
+        self.post("auth/login", login)
+        self.post("auth/resend", dict(email=email, purpose="reset"))
+        self.post(
+            "auth/reset",
+            dict(email=email, code=self.codes[email], password="new-password-123"),
+        )
+        self.get("me", h, 401)
+        self.post("auth/login", login, status=401)
+        h = {
+            "Authorization": "Bearer "
+            + self.post("auth/login", dict(login=email, password="new-password-123"))[
+                "token"
+            ]
+        }
+        self.post("auth/logout", {}, h)
+        self.get("me", h, 401)
+
+    def test_match(self):
+        a, b, x = [self.account(t) for t in "abx"]
+        payload = dict(mode="random", timeControl="2+1.5")
+        q = self.post("games", payload, a)
+        self.assertEqual(q["state"], "waiting")
+        g = self.post("games", payload, b)
+        gid = q["id"]
+        path = "games/" + gid
+        self.assertEqual(g["id"], gid)
+        self.get(path, x, 404)
+        self.assertEqual(self.get("me", a)["game"]["state"], "playing")
+        m = dict(commandId="first", expectedPly=0, expectedVersion=0, uci="f2f3")
+        self.post(path + "/moves", m, b, 409)
+        self.post(path + "/moves", m | {"uci": "a1a8"}, a, 400)
+        with ThreadPoolExecutor(2) as pool:
+            responses = list(
+                pool.map(lambda _: self.post(path + "/moves", m, a), range(2))
+            )
+        self.assertEqual(*responses)
+        self.assertEqual(responses[0]["moves"], ["f2f3"])
+        self.assertEqual(
+            self.post(path + "/moves", m | {"uci": "e2e4"}, a, 409)["code"],
+            "COMMAND_REUSED",
+        )
+        for i, uci in enumerate(["e7e5", "g2g4", "d8h4"], 1):
+            cmd = dict(
+                commandId="m" + str(i), expectedPly=i, expectedVersion=i, uci=uci
+            )
+            g = self.post(path + "/moves", cmd, b if i % 2 else a)
+        self.assertEqual(
+            (g["checkedKing"], g["result"], g["reason"]), ("e1", "0-1", "checkmate")
+        )
+        self.post(path + "/leave", {}, a)
+        self.assertEqual(self.get("me", a)["ratings"]["Bullet"], 988)
+        self.assertEqual(self.get("me", b)["ratings"]["Bullet"], 1012)
+        with db() as c:
+            self.assertEqual(
+                one(c, "SELECT COUNT(*) n FROM moves WHERE game_id=%s", (gid,))["n"], 4
+            )
+            self.assertEqual(
+                one(c, "SELECT COUNT(*) n FROM game_events WHERE game_id=%s", (gid,))[
+                    "n"
+                ],
+                6,
+            )
+            with self.assertRaises(pymysql.IntegrityError):
+                c.execute(
+                    "INSERT INTO moves SELECT * FROM moves WHERE game_id=%s", (gid,)
+                )
+            with self.assertRaises(pymysql.MySQLError):
+                c.execute("DELETE FROM game_seats WHERE game_id=%s", (gid,))
+
+    def test_friend_local_ai(self):
+        a, b = self.account("host"), self.account("peer")
+        q = self.post("games", dict(mode="friend"), a)
+        self.assertEqual(
+            self.post("games", dict(mode="friend", code=q["code"]), b)["id"], q["id"]
+        )
+        self.post("games/" + q["id"] + "/leave", {}, a)
+        self.assertEqual(self.get("me", b)["rating"], 1000)
+        g = self.post("games", dict(mode="local", rated=True), a)
+        self.assertFalse(g["rated"])
+        path = "games/" + g["id"]
+        for i, u in enumerate(["e2e4", "d7d5", "e4d5"]):
+            self.post(
+                path + "/moves",
+                dict(uci=u, commandId=str(i), expectedPly=i, expectedVersion=i),
+                a,
+            )
+        self.assertEqual(
+            self.post(path + "/local-finish", dict(outcome="draw"), a)["result"],
+            "1/2-1/2",
+        )
+        with patch("server.api.secrets.randbelow", return_value=1):
+            g = self.post("games", dict(mode="ai"), a)
+        self.assertFalse(g["myWhite"])
+        self.assertEqual(g["ply"], 1)
+        self.post("games/" + g["id"] + "/leave", {}, a)
+
+    def test_timeout_and_cancel(self):
+        a = self.account("timer")
+        q = self.post("games", dict(mode="random"), a)
+        self.assertEqual(
+            self.post("games/" + q["id"] + "/leave", {}, a)["state"], "cancelled"
+        )
+        g = self.post("games", dict(mode="local"), a)
+        with db() as c:
+            c.execute("UPDATE games SET deadline=NOW(3) WHERE game_id=%s", (g["id"],))
+        self.assertEqual(self.get("games/" + g["id"], a)["reason"], "timeout")
+
+    def test_rollback(self):
+        with self.assertRaises(RuntimeError):
+            with db() as c:
+                c.execute(
+                    "INSERT INTO ai_models(name,version) VALUES('test',%s)",
+                    (self.suffix,),
+                )
+                raise RuntimeError()
+        with db() as c:
+            self.assertIsNone(
+                one(c, "SELECT * FROM ai_models WHERE version=%s", (self.suffix,))
+            )
