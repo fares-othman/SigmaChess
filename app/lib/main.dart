@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'clock.dart';
+import 'captures.dart';
 import 'live.dart';
 import 'history.dart';
 
@@ -50,6 +51,7 @@ class _StudioState extends State<Studio> {
   late final LiveGame live;
   Map<String, dynamic> ratings = {};
   int refreshTicks = 0;
+  Map<String, dynamic>? deferred;
   bool newer(Map<String, dynamic> data) {
     if (game == null || game!['id'] != data['id']) return false;
     if (data['state'] == 'waiting' && game!['state'] != 'waiting') return false;
@@ -57,7 +59,11 @@ class _StudioState extends State<Studio> {
   }
 
   void receive(Map<String, dynamic> fresh) {
-    if (!mounted || working || !newer(fresh)) return;
+    if (!mounted || !newer(fresh)) return;
+    if (working) {
+      deferred = fresh;
+      return;
+    }
     setState(() {
       if (game?['fen'] != fresh['fen']) selected = '';
       game = fresh;
@@ -110,6 +116,7 @@ class _StudioState extends State<Studio> {
 
   void clearSession() {
     live.close();
+    deferred = null;
     accessToken = null;
     epoch++;
     setState(() {
@@ -147,7 +154,13 @@ class _StudioState extends State<Studio> {
           error = '';
         });
     } catch (e) {
-      if (mounted && epoch == stamp) setState(() => error = e.toString());
+      if (mounted && epoch == stamp) {
+        if (accessToken == null) {
+          clearSession();
+        } else {
+          setState(() => error = e.toString());
+        }
+      }
     }
   }
 
@@ -204,6 +217,13 @@ class _StudioState extends State<Studio> {
     } finally {
       if (mounted && epoch == stamp) {
         setState(() => working = false);
+        final pending = deferred;
+        deferred = null;
+        if (pending != null &&
+            newer(pending) &&
+            (pending['version'] > game!['version'] ||
+                pending['state'] != game!['state']))
+          receive(pending);
         if (error.isNotEmpty) refreshGame();
       }
     }
@@ -280,7 +300,10 @@ class _StudioState extends State<Studio> {
         ),
       );
     }
-    if (move != null && mounted && game?['fen'] == g['fen']) {
+    if (move != null &&
+        mounted &&
+        game?['id'] == g['id'] &&
+        game?['version'] == g['version']) {
       await update('/games/${g["id"]}/moves', {
         'uci': move,
         'expectedPly': g['moves'].length,
@@ -362,10 +385,17 @@ class _StudioState extends State<Studio> {
         ),
         const SizedBox(width: 9),
         Expanded(
-          child: Text(
-            who,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w700),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                who,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              if (game?['material'] != null)
+                Captures(material: game!['material'], black: dark),
+            ],
           ),
         ),
         Text(

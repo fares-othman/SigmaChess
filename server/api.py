@@ -22,7 +22,7 @@ from .auth import digest, router, viewer
 from .contracts import MoveCommand
 from .database import db, one
 from .engine import Engine
-from .rules import CONTROLS, apply_move
+from .rules import CONTROLS, apply_move, material
 
 app = FastAPI(title="Sigma Chess")
 app.include_router(router)
@@ -156,6 +156,7 @@ def snapshot(g, seats, b, uid, stamp):
         and (b.is_fifty_moves() or b.is_repetition(3))
         and (g["mode"] == "local" or seats[color(b)]["user_id"] == uid),
         id=key,
+        material=material(b),
         gameId=key,
         mode=g["mode"],
         state=g["state"],

@@ -58,3 +58,15 @@ class Baseline(unittest.TestCase):
             self.assertEqual(
                 client.get("/v1/time-controls").json(), {"items": CONTROLS}
             )
+
+    def test_material(self):
+        from server.rules import material
+
+        b = chess.Board()
+        for uci in "e2e4 a7a6 e4e5 d7d5 e5d6".split():
+            b.push_uci(uci)
+        self.assertEqual(material(b), dict(white=["P"], black=[], whiteAdvantage=1))
+        self.assertEqual(b.ply(), 5)
+        b = chess.Board("1r2k3/P7/8/8/8/8/8/4K3 w - - 0 1")
+        b.push_uci("a7b8q")
+        self.assertEqual(material(b), dict(white=["R"], black=[], whiteAdvantage=9))
