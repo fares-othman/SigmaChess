@@ -49,6 +49,10 @@ class Start(BaseModel):
     guest: str = Field(default="Guest", min_length=1, max_length=60)
 
 
+class LeaveRequest(BaseModel):
+    cancelOnly: bool = False
+
+
 class LocalEnd(BaseModel):
     outcome: Literal["white-resigns", "black-resigns", "draw"]
 
@@ -460,7 +464,7 @@ def move(gid: UUID, req: MoveCommand, uid=Depends(viewer)):
 
 @app.post("/games/{gid}/leave")
 @app.post("/v1/games/{gid}/leave")
-def leave(gid: UUID, uid=Depends(viewer)):
+def leave(gid: UUID, req: LeaveRequest | None = None, uid=Depends(viewer)):
     with db() as c:
         lock_lobby(c)
         q = queued(c, uid)
@@ -468,6 +472,8 @@ def leave(gid: UUID, uid=Depends(viewer)):
             c.execute("DELETE FROM match_queue WHERE id=%s", (str(gid),))
             return waiting(q) | {"state": "cancelled", "code": None}
         g, seats, b = load(c, str(gid), uid)
+        if req and req.cancelOnly:
+            raise HTTPException(409, "A player joined. Refresh before resigning.")
         stamp = now(c)
         if g["state"] == "playing" and not expire(c, g, seats, b, stamp):
             if g["mode"] == "local":

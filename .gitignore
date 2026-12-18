@@ -10,3 +10,5 @@ build/
 *.key
 *.jks
 *.p12
+*-backup.sql
+.ruff_cache/

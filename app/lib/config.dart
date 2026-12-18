@@ -1,24 +1,29 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-const authUrl = String.fromEnvironment('SUPABASE_URL');
-const publicKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 const apiUrl = String.fromEnvironment('API_URL');
-const callback = String.fromEnvironment('AUTH_REDIRECT');
-const connected = authUrl != '' && publicKey != '' && apiUrl != '';
+const connected = apiUrl != '';
+String? accessToken;
 
-Future<Map<String, dynamic>> request(String path, {Map<String, dynamic>? body}) async {
-  final session = Supabase.instance.client.auth.currentSession;
-  if (session == null) throw Exception('Please sign in.');
-  final headers = {'Authorization': 'Bearer ${session.accessToken}', 'Content-Type': 'application/json'};
-  final uri = Uri.parse('$apiUrl$path');
-  final response = body == null
-      ? await http.get(uri, headers: headers)
-      : await http.post(uri, headers: headers, body: jsonEncode(body));
+Future<Map<String, dynamic>> request(String path,
+    {Map<String, dynamic>? body}) async {
+  if (!connected)
+    throw Exception('Preview mode. Start with API_URL to connect.');
+  final headers = {
+    'Content-Type': 'application/json',
+    if (accessToken != null) 'Authorization': 'Bearer $accessToken'
+  };
+  final uri = Uri.parse('$apiUrl/v1$path');
+  final response = await (body == null
+          ? http.get(uri, headers: headers)
+          : http.post(uri, headers: headers, body: jsonEncode(body)))
+      .timeout(const Duration(seconds: 20));
+  final data =
+      jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
   if (response.statusCode >= 400) {
-    final data = jsonDecode(response.body);
-    throw Exception(data['detail'] ?? 'Request failed.');
+    if (response.statusCode == 401 && !path.startsWith('/auth/'))
+      accessToken = null;
+    throw Exception(data['detail'] ?? data['code'] ?? 'Request failed.');
   }
-  return jsonDecode(response.body) as Map<String, dynamic>;
+  return data;
 }

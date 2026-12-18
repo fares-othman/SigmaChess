@@ -1,0 +1,40 @@
+# Database operations
+
+The supported engine is MySQL Community Server 8.4 with InnoDB, UTC and utf8mb4. server/schema.sql is the sole executable bootstrap. No other database engine or hosted identity database is needed. The schema replaces the empty starter. No running system or preexisting account data was supplied. Importing a populated deployment requires a separately tested mapping and an explicit cutover.
+
+## Configuration
+
+| Environment variable | Value |
+|---|---|
+| MYSQL_HOST, MYSQL_PORT | Defaults 127.0.0.1 and 3306 |
+| MYSQL_DATABASE, MYSQL_USER, MYSQL_PASSWORD | Required for database routes |
+| MYSQL_SSL_CA | Path to the trusted CA bundle for a remote MySQL host. Enables certificate and hostname verification |
+| CODE_SECRET | Server-only random secret of at least 32 characters. Generate with python -c "import secrets; print(secrets.token_urlsafe(48))" |
+| SMTP_HOST, SMTP_PORT, SMTP_FROM | STARTTLS SMTP server, default port 587, sender address |
+| SMTP_USER, SMTP_PASSWORD | Supply together if the mail server needs authentication |
+| WEB_ORIGINS | Comma-separated allowed browser origins. Defaults to http://localhost:8080 |
+
+Set variables in the process environment. Never commit values. Do not expose the service publicly without TLS, a restricted database user, request limits and production monitoring. Missing mail settings prevent sign-up. Tests inject an in-process mail capture. They send no messages.
+
+## Storage decisions
+
+The 20 product tables cover identity, email codes, sessions, six ratings per player, social data, games, analysis and puzzles. match_queue keeps unpaired entries out of the game table. command_receipts prevents a successful move retry from charging the clock twice. review_jobs stores a resume position for a future analysis worker. game_events persists each version with a publication marker. No worker is needed to record events.
+
+MySQL enforces foreign keys immediately. Create the game in assembling state, insert both seats and activate in one transaction. A trigger rejects activation with fewer than two seats. Database checks enforce distinct seats and valid account, AI and guest identities. All four creation paths use this transaction. The current API serializes queue edits through one control row. Revisit contention before load testing. A submitted result updates ratings once inside the game lock. The provisional K factor is 24 and the baseline engine rating is 1000. Rated results are isolated by time category and opponent type. Local games are unrated.
+
+## Clean test and restore drill
+
+Use disposable schemas and a user with schema creation, view and trigger permissions. Set MYSQL_DATABASE=sigma_test and export the other connection variables for Python. Use matching credentials for the MySQL CLI. Tests generate unique synthetic accounts and leave them in the isolated test schema.
+
+```sh
+mysql -u sigma_admin -p -e 'CREATE DATABASE sigma_test CHARACTER SET utf8mb4'
+mysql -u sigma_admin -p sigma_test < server/schema.sql
+mysql -u sigma_admin -p sigma_test < db/reference/sigma_queries.sql
+python -m unittest discover -s tests -v
+mysqldump -u sigma_admin -p --single-transaction --no-tablespaces --set-gtid-purged=OFF --triggers sigma_test > sigma-test-backup.sql
+mysql -u sigma_admin -p -e 'CREATE DATABASE sigma_restore_test CHARACTER SET utf8mb4'
+mysql -u sigma_admin -p sigma_restore_test < sigma-test-backup.sql
+python -m tests.verify_restore
+```
+
+The last step compares every base table by extended checksum and counts views and triggers. Keep backups outside Git. Restore into a new database before selecting it. DDL statements commit implicitly. On a failed fresh installation, keep the original schema intact and repeat on a new empty schema. No in-place production upgrade was attempted.

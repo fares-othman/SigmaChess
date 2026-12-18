@@ -138,6 +138,7 @@ class MySQLIntegration(TestCase):
         path = "games/" + gid
         self.assertEqual(g["id"], gid)
         self.get(path, x, 404)
+        self.post(path + "/leave", {"cancelOnly": True}, a, 409)
         self.assertEqual(self.get("me", a)["game"]["state"], "playing")
         m = dict(commandId="first", expectedPly=0, expectedVersion=0, uci="f2f3")
         self.post(path + "/moves", m, b, 409)
