@@ -15,7 +15,7 @@ python -m pip install -r server/requirements.txt
 python -m uvicorn server.api:app --host 127.0.0.1 --port 8000
 ```
 
-Before starting the server set the environment variables in [the setup guide](docs/mysql.md). On Windows activate with .venv\\Scripts\\Activate.ps1 and run schema.sql from MySQL Workbench with sigma selected. Use a separate app user with SELECT, INSERT, UPDATE and DELETE on sigma.*. Keep database credentials and mail credentials on the server. The API is available at http://127.0.0.1:8000/docs locally.
+Before starting the server set the environment variables in [the setup guide](docs/mysql.md). On Windows activate with .venv\Scripts\Activate.ps1 and run schema.sql from MySQL Workbench with sigma selected. Use a separate app user with SELECT, INSERT, UPDATE and DELETE on sigma.*. Keep database credentials and mail credentials on the server. The API is available at http://127.0.0.1:8000/docs locally.
 
 ### Run Flutter
 
@@ -37,3 +37,5 @@ Without API_URL the client previews the opening. For physical devices use the re
 - In app/ run `flutter pub get`, `dart analyze` and `flutter test`.
 
 This development branch has no production deployment. Google sign-in and production mail delivery still require integration. No personal account or game records were imported.
+
+Run `python -m server.deadlines` in another process with the same MySQL configuration to settle games even when both players are offline. The server also checks deadlines when a player connects or submits a command.

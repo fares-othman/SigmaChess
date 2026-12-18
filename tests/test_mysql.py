@@ -335,3 +335,31 @@ class MySQLIntegration(TestCase):
                         (gid,),
                     )
                 raise RuntimeError("Discard test fixture")
+
+    def test_disconnected_timeout(self):
+        from server.deadlines import settle_due
+
+        a, b = self.account("gone"), self.account("away")
+        g = self.post("games", dict(mode="random", timeControl="3+0"), a)
+        self.post("games", dict(mode="random", timeControl="3+0"), b)
+        with db() as c:
+            c.execute("UPDATE games SET deadline=NOW(3) WHERE game_id=%s", (g["id"],))
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(lambda _: settle_due(), range(2)))
+        with db() as c:
+            self.assertEqual(
+                one(c, "SELECT result FROM games WHERE game_id=%s", (g["id"],))[
+                    "result"
+                ],
+                "0-1",
+            )
+            self.assertEqual(
+                one(
+                    c,
+                    "SELECT COUNT(*) n FROM game_events WHERE game_id=%s AND event_type='game.finished'",
+                    (g["id"],),
+                )["n"],
+                1,
+            )
+        self.assertEqual(self.get("me", a)["ratings"]["Blitz"], 988)
+        self.assertEqual(self.get("me", b)["ratings"]["Blitz"], 1012)
