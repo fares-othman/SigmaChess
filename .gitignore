@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.env*
+!.env.example
+.venv/
+client/
+.dart_tool/
+build/
+*.pem
+*.key
+*.jks
+*.p12
+*-backup.sql
+.ruff_cache/

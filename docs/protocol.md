@@ -1,0 +1,31 @@
+# Sigma Chess v1
+
+Prefix HTTP routes with /v1. Pass the opaque token from /auth/login or /auth/verify as a Bearer authorization header. The server derives the actor. The client supplies no player ID. Interactive request definitions are available at /docs.
+
+## Identity and lobby
+
+- POST /auth/register takes email, username, password, firstName, lastName, birthDate and country. POST /auth/verify takes email and code. POST /auth/resend takes email and purpose (verify or reset). POST /auth/reset takes email, code and a new password. POST /auth/login accepts login and password. POST /auth/logout revokes one session. GET /me returns six ratings and any active match.
+- GET /time-controls lists ten presets. POST /games takes mode (friend, random, ai or local), timeControl such as 10+5, rated, optional guest and optional code. Local is always unrated. Pending queue records have state waiting, version 0 and their own UUID. That UUID becomes the match ID when paired.
+- GET /games/{id} reloads a snapshot. POST /games/{id}/leave with cancelOnly true only cancels a pending entry. A late cancellation returns 409 and cannot resign a paired game. Use cancelOnly false to confirm resignation. POST /games/{id}/local-finish accepts outcome white-resigns, black-resigns or draw.
+
+## Commands
+
+After 1. e4 d5 send POST /games/{id}/moves with the UUID returned by the lobby and a body like
+
+```json
+{"commandId":"m17","expectedVersion":2,"expectedPly":2,"uci":"e4d5"}
+```
+
+A command receipt is keyed by game, authenticated actor and commandId. Reusing the key and identical body returns the saved snapshot, including the original clock value. A different body with the same key returns COMMAND_REUSED. The server checks version separately from ply because draw offers and results also advance version. A stale version or ply returns HTTP 409. Reload before choosing another move. A FEN alone cannot recover repetition history, so rules use the recorded UCI sequence.
+
+The server locks the game, verifies membership, receipt, deadline, turn and legality and stores UCI, SAN, new FEN, remaining milliseconds, next deadline, event and receipt in one transaction. With 600000 ms left, 3200 ms elapsed and a 5000 ms increment, the resulting time is 601800 ms. The current Sigma baseline replies inside this transaction. Move inference to a version-checked worker before increasing model latency.
+
+POST /games/{id}/draw accepts expectedVersion and action offer, accept, decline or claim. Only an opponent can answer. A subsequent move clears the offer. Claims support threefold repetition and the fifty-move rule already present on the board. A claim based on an intended future move is not implemented. Run python -m server.deadlines alongside the API to settle disconnected games.
+
+## Live snapshots and review
+
+Connect to /v1/games/{id}/live using WSS in deployment. Allowed browser origins match WEB_ORIGINS. The first frame must be a JSON object with a token field within eight seconds. Never put the token in the URL. The server checks membership and session validity, sends a snapshot on connection and sends subsequent snapshots on changes. The frame type is snapshot and its game field carries the seat-specific state. Text ping receives pong. A terminal snapshot closes the channel. Flutter falls back to REST and reopens a disconnected subscription. It discards older versions and a stale waiting state.
+
+The initial service queries MySQL versions every half second per connection. It does not yet publish a separate event stream or guarantee replay of each intermediate event. Reconnection reads the latest committed position. GET /games/{id}/moves returns the initial FEN and all persisted positions, including SAN and UCI. GET /me/history returns up to 20 completed matches and a next cursor for ?before=.
+
+Run python -m tests.live_smoke against a disposable MySQL _test database after resolving Flutter dependencies. It launches Uvicorn on loopback, seeds two temporary accounts and runs app/tool/live_smoke.dart with tokens passed through stdin. It needs no live email service.

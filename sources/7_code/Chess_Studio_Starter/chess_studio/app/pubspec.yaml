@@ -1,0 +1,15 @@
+name: chess_studio
+description: Cross-platform chess client
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  supabase_flutter: ^2.8.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/pieces/

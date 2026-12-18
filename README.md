@@ -1,1 +1,41 @@
-# SigmaChess
+# Sigma Chess
+
+Flutter client, FastAPI server and Python chess engine. MySQL 8.4 is the only application database, including tests. The integration suite uses a real dedicated MySQL instance. Review the [handoff](STATUS.md), [Arabic roadmap](ROADMAP.md), [session tracker](docs/sessions.csv) and [screen checklist](docs/screens.csv).
+
+### Run the API
+
+Use Python 3.12 and the MySQL 8.4 client and server. Create an empty schema once as an administrator, then run these commands from the checkout. Substitute your local user for sigma_admin. The schema is a fresh install. Do not run it against a populated database.
+
+```sh
+mysql -u sigma_admin -p -e 'CREATE DATABASE sigma CHARACTER SET utf8mb4'
+mysql -u sigma_admin -p sigma < server/schema.sql
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r server/requirements.txt
+python -m uvicorn server.api:app --host 127.0.0.1 --port 8000
+```
+
+Before starting the server set the environment variables in [the setup guide](docs/mysql.md). On Windows activate with .venv\Scripts\Activate.ps1 and run schema.sql from MySQL Workbench with sigma selected. Use a separate app user with SELECT, INSERT, UPDATE and DELETE on sigma.*. Keep database credentials and mail credentials on the server. The API is available at http://127.0.0.1:8000/docs locally.
+
+### Run Flutter
+
+Use Flutter 3.50.3 with Dart 3.14. From the root run `python prepare_flutter.py` for a fresh platform host, then
+
+```sh
+cd client
+flutter run -d chrome --web-port 8080 --dart-define=API_URL=http://127.0.0.1:8000
+```
+
+Without API_URL the client previews the opening. For physical devices use the reachable HTTPS API origin without a trailing slash or /v1. The generated client/ directory is ignored. Edit app/ and refresh the generated copy using `python prepare_flutter.py --sync`. Session tokens live in memory. Sign in after reopening to recover an active game.
+
+### Review and test
+
+- [MySQL schema, integration tests and backup drill](docs/mysql.md)
+- [Move contract](docs/protocol.md)
+- [Original 58-file archive](sources/README.md). Its historical code and PDFs remain unchanged. They are excluded from runtime and test discovery.
+- Run `python -m unittest discover -s tests -v` and check the skip count. MySQL integration cases require an initialized database ending in _test.
+- In app/ run `flutter pub get`, `dart analyze` and `flutter test`.
+
+This development branch has no production deployment. Google sign-in and production mail delivery require real provider configuration and staging tests. No personal account or game records were imported.
+
+Run `python -m server.deadlines` in another process with the same MySQL configuration to settle games even when both players are offline. The server also checks deadlines when a player connects or submits a command.

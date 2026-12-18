@@ -1,0 +1,697 @@
+"""Sigma Chess REST service. MySQL owns identities, clocks and game history."""
+
+import asyncio
+import hashlib
+import json
+import os
+import secrets
+from datetime import timedelta
+from typing import Literal
+from uuid import UUID, uuid4
+
+import chess
+from fastapi import WebSocket, WebSocketDisconnect
+from starlette.concurrency import run_in_threadpool
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+from .auth import digest, router, viewer
+from .contracts import MoveCommand
+from .database import db, one
+from .engine import Engine
+from .google_login import configure
+from .rules import CONTROLS, apply_move, material
+
+app = FastAPI(title="Sigma Chess")
+app.include_router(router)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.getenv("WEB_ORIGINS", "http://localhost:8080").split(","),
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+configure(app)
+engine = Engine(depth=3)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request, exc):
+    # Never echo a submitted password, code or token.
+    fields = sorted({str(e["loc"][-1]) for e in exc.errors()})
+    return JSONResponse(
+        status_code=422, content={"detail": "Check fields: " + ", ".join(fields)}
+    )
+
+
+class Start(BaseModel):
+    mode: Literal["random", "friend", "ai", "local"]
+    code: str = Field(default="", max_length=12)
+    timeControl: str = "10+5"
+    rated: bool | None = None
+    guest: str = Field(default="Guest", min_length=1, max_length=60)
+
+
+class LeaveRequest(BaseModel):
+    cancelOnly: bool = False
+
+
+class LocalEnd(BaseModel):
+    outcome: Literal["white-resigns", "black-resigns", "draw"]
+
+
+def now(c):
+    return one(c, "SELECT NOW(3) AS stamp")["stamp"]
+
+
+def lock_lobby(c):
+    # One short transaction serializes matching and cancellation across workers.
+    one(
+        c,
+        "SELECT time_control_id FROM time_controls WHERE time_control_id=1 FOR UPDATE",
+    )
+
+
+def waiting(q):
+    return dict(
+        id=q["id"],
+        mode=q["mode"],
+        state="waiting",
+        code=q["code"],
+        moves=[],
+        fen=chess.STARTING_FEN,
+        white=q["username"],
+        black="Opponent",
+        legal=[],
+        myWhite=True,
+        version=0,
+        rated=bool(q["rated"]),
+        timeControl=CONTROLS[q["time_control_id"] - 1]["id"],
+    )
+
+
+def queued(c, uid):
+    return one(
+        c,
+        """SELECT q.*,u.username FROM match_queue q JOIN users u USING(user_id)
+                    WHERE q.user_id=%s""",
+        (uid,),
+    )
+
+
+def record(c, g, event, actor, payload):
+    c.execute(
+        """INSERT INTO game_events(game_id,actor_color,event_type,created_at,version,payload)
+                 VALUES(%s,%s,%s,NOW(3),%s,%s)""",
+        (g["game_id"], actor, event, g["version"], json.dumps(payload)),
+    )
+
+
+def load(c, gid, uid):
+    g = one(c, "SELECT * FROM games WHERE game_id=%s FOR UPDATE", (gid,))
+    if not g:
+        raise HTTPException(404, "Game unavailable.")
+    c.execute(
+        """SELECT s.*,COALESCE(u.username,s.local_name,'Sigma') AS name
+                 FROM game_seats s LEFT JOIN users u USING(user_id) WHERE s.game_id=%s""",
+        (gid,),
+    )
+    seats = {r["color"]: r for r in c.fetchall()}
+    if not any(s["user_id"] == uid for s in seats.values()):
+        raise HTTPException(404, "Game unavailable.")
+    last = one(
+        c,
+        "SELECT actor_color,event_type FROM game_events WHERE game_id=%s ORDER BY version DESC LIMIT 1",
+        (gid,),
+    )
+    g["drawBy"] = (
+        last["actor_color"] if last and last["event_type"] == "draw.offer" else None
+    )
+    b = chess.Board(g["initial_fen"])
+    c.execute("SELECT uci FROM moves WHERE game_id=%s ORDER BY ply", (gid,))
+    for m in c.fetchall():
+        b.push_uci(m["uci"])
+    return g, seats, b
+
+
+def color(b):
+    return "white" if b.turn else "black"
+
+
+def category(g):
+    return CONTROLS[g["time_control_id"] - 1]["category"] + (
+        "_AI" if g["mode"] == "ai" else ""
+    )
+
+
+def snapshot(g, seats, b, uid, stamp):
+    key = g["game_id"]
+    playing = g["state"] == "playing"
+    clocks = {k: v["clock_ms"] for k, v in seats.items()}
+    if playing:
+        clocks[color(b)] = max(0, round((g["deadline"] - stamp).total_seconds() * 1000))
+    return dict(
+        drawBy=g["drawBy"] if playing else None,
+        canClaim=playing
+        and (b.is_fifty_moves() or b.is_repetition(3))
+        and (g["mode"] == "local" or seats[color(b)]["user_id"] == uid),
+        id=key,
+        material=material(b),
+        gameId=key,
+        mode=g["mode"],
+        state=g["state"],
+        code=None,
+        rated=bool(g["rated"]),
+        timeControl=CONTROLS[g["time_control_id"] - 1]["id"],
+        version=g["version"],
+        ply=len(b.move_stack),
+        moves=[m.uci() for m in b.move_stack],
+        checkedKing=chess.square_name(b.king(b.turn)) if b.is_check() else None,
+        fen=b.fen(),
+        result=None if g["result"] == "*" else g["result"],
+        reason=g["end_reason"],
+        white=seats["white"]["name"],
+        black=seats["black"]["name"],
+        whiteMs=clocks["white"],
+        blackMs=clocks["black"],
+        myWhite=uid == seats["white"]["user_id"],
+        legal=[m.uci() for m in b.legal_moves] if playing else [],
+    )
+
+
+def finish(c, g, seats, result, reason, stamp):
+    if g["state"] != "playing":
+        return
+    g.update(
+        state="finished", result=result, end_reason=reason, version=g["version"] + 1
+    )
+    c.execute(
+        """UPDATE games SET state='finished',result=%s,end_reason=%s,ended_at=%s,version=%s
+                 WHERE game_id=%s""",
+        (result, reason, stamp, g["version"], g["game_id"]),
+    )
+    if g["rated"]:
+        group = category(g)
+        before = {}
+        for side in sorted(seats, key=lambda s: seats[s]["user_id"] or 0):
+            uid = seats[side]["user_id"]
+            before[side] = (
+                one(
+                    c,
+                    "SELECT rating FROM ratings WHERE user_id=%s AND category=%s FOR UPDATE",
+                    (uid, group),
+                )["rating"]
+                if uid
+                else 1000
+            )
+        score = {"1-0": 1, "0-1": 0, "1/2-1/2": 0.5}[result]
+        delta = round(
+            24 * (score - 1 / (1 + 10 ** ((before["black"] - before["white"]) / 400)))
+        )
+        for side, change in [("white", delta), ("black", -delta)]:
+            uid = seats[side]["user_id"]
+            if uid:
+                c.execute(
+                    "UPDATE ratings SET rating=rating+%s WHERE user_id=%s AND category=%s",
+                    (change, uid, group),
+                )
+                c.execute(
+                    """UPDATE game_seats SET rating_before=%s,rating_after=%s
+                             WHERE game_id=%s AND color=%s""",
+                    (before[side], before[side] + change, g["game_id"], side),
+                )
+    record(c, g, "game.finished", "system", {"result": result, "reason": reason})
+
+
+def freeze(c, g, seats, b, stamp):
+    side = color(b)
+    remaining = max(0, round((g["deadline"] - stamp).total_seconds() * 1000))
+    seats[side]["clock_ms"] = remaining
+    c.execute(
+        "UPDATE game_seats SET clock_ms=%s WHERE game_id=%s AND color=%s",
+        (remaining, g["game_id"], side),
+    )
+
+
+def expire(c, g, seats, b, stamp):
+    if g["state"] == "playing" and stamp >= g["deadline"]:
+        freeze(c, g, seats, b, stamp)
+        result = (
+            "1/2-1/2"
+            if b.has_insufficient_material(not b.turn)
+            else ("0-1" if b.turn else "1-0")
+        )
+        finish(c, g, seats, result, "timeout", stamp)
+        return True
+    return False
+
+
+def play(c, g, seats, b, uci, stamp):
+    side = color(b)
+    elapsed = round((stamp - g["turn_started_at"]).total_seconds() * 1000)
+    control = CONTROLS[g["time_control_id"] - 1]
+    try:
+        b, row = apply_move(
+            b, b.turn, uci, seats[side]["clock_ms"], elapsed, control["incrementMs"]
+        )
+    except ValueError as exc:
+        raise HTTPException(400, "Illegal move.") from exc
+    gid = g["game_id"]
+    seats[side]["clock_ms"] = row["clockAfterMs"]
+    c.execute(
+        """INSERT INTO moves(game_id,ply,uci,san,fen_after,clock_after_ms)
+                 VALUES(%s,%s,%s,%s,%s,%s)""",
+        (gid, row["ply"], uci, row["san"], row["fenAfter"], row["clockAfterMs"]),
+    )
+    c.execute(
+        "UPDATE game_seats SET clock_ms=%s WHERE game_id=%s AND color=%s",
+        (row["clockAfterMs"], gid, side),
+    )
+    deadline = stamp + timedelta(milliseconds=seats[color(b)]["clock_ms"])
+    g.update(version=g["version"] + 1, turn_started_at=stamp, deadline=deadline)
+    c.execute(
+        "UPDATE games SET version=%s,turn_started_at=%s,deadline=%s WHERE game_id=%s",
+        (g["version"], stamp, deadline, gid),
+    )
+    g["drawBy"] = None
+    record(c, g, "move.accepted", side, row)
+    outcome = b.outcome()
+    if outcome:
+        finish(c, g, seats, b.result(), outcome.termination.name.lower(), stamp)
+    return b
+
+
+def sigma(c, g, seats, b):
+    if g["state"] == "playing" and seats[color(b)]["seat_type"] == "ai":
+        uci = engine.reply(b.copy()).uci()
+        stamp = now(c)
+        if not expire(c, g, seats, b, stamp):
+            return play(c, g, seats, b, uci, stamp)
+    return b
+
+
+def current(c, uid):
+    q = queued(c, uid)
+    if q:
+        return waiting(q)
+    active = one(
+        c,
+        """SELECT g.game_id FROM game_seats s JOIN games g USING(game_id)
+                   WHERE s.user_id=%s AND g.state='playing' LIMIT 1""",
+        (uid,),
+    )
+    if active:
+        g, seats, b = load(c, active["game_id"], uid)
+        stamp = now(c)
+        expire(c, g, seats, b, stamp)
+        if g["state"] == "playing":
+            return snapshot(g, seats, b, uid, stamp)
+    return None
+
+
+@app.get("/v1/time-controls")
+def time_controls():
+    return {"items": CONTROLS}
+
+
+@app.get("/me")
+@app.get("/v1/me")
+def me(uid=Depends(viewer)):
+    with db() as c:
+        p = one(
+            c,
+            "SELECT username AS name,first_name,last_name,country FROM users WHERE user_id=%s",
+            (uid,),
+        )
+        p["game"] = current(c, uid)
+        c.execute("SELECT category,rating FROM ratings WHERE user_id=%s", (uid,))
+        p["ratings"] = {r["category"]: r["rating"] for r in c.fetchall()}
+        p["rating"] = p["ratings"]["Rapid"]
+        return p
+
+
+@app.post("/games")
+@app.post("/v1/games")
+def start(req: Start, uid=Depends(viewer)):
+    idx = next(
+        (i for i, t in enumerate(CONTROLS, 1) if t["id"] == req.timeControl), None
+    )
+    if not idx or not req.guest.strip():
+        raise HTTPException(422, "Check time or guest name.")
+    rated = (
+        req.mode == "random" if req.rated is None else req.rated and req.mode != "local"
+    )
+    gid = str(uuid4())
+    with db() as c:
+        lock_lobby(c)
+        active = current(c, uid)
+        if active:
+            return active
+        white, black = uid, None
+        if req.mode in ("random", "friend"):
+            pending = None
+            if req.mode == "random":
+                pending = one(
+                    c,
+                    """SELECT * FROM match_queue WHERE mode='random' AND time_control_id=%s
+                             AND rated=%s ORDER BY queued_at LIMIT 1 FOR UPDATE""",
+                    (idx, rated),
+                )
+            elif req.code:
+                pending = one(
+                    c,
+                    "SELECT * FROM match_queue WHERE code=%s FOR UPDATE",
+                    (req.code.strip().upper(),),
+                )
+                if not pending:
+                    raise HTTPException(404, "Invitation unavailable.")
+                if (idx, rated) != (pending["time_control_id"], bool(pending["rated"])):
+                    raise HTTPException(
+                        409, "Match the invitation time and rating settings."
+                    )
+            if not pending:
+                code = secrets.token_hex(6).upper() if req.mode == "friend" else None
+                c.execute(
+                    """INSERT INTO match_queue(id,user_id,mode,code,time_control_id,rated)
+                             VALUES(%s,%s,%s,%s,%s,%s)""",
+                    (gid, uid, req.mode, code, idx, rated),
+                )
+                return waiting(queued(c, uid))
+            gid, white, black = pending["id"], pending["user_id"], uid
+            c.execute("DELETE FROM match_queue WHERE id=%s", (gid,))
+        elif req.mode == "ai" and secrets.randbelow(2):
+            white, black = None, uid
+        stamp = now(c)
+        ms = CONTROLS[idx - 1]["initialMs"]
+        c.execute(
+            """INSERT INTO games(game_id,time_control_id,mode,rated,initial_fen,started_at,result,
+                   turn_started_at,deadline) VALUES(%s,%s,%s,%s,%s,%s,'*',%s,%s)""",
+            (
+                gid,
+                idx,
+                req.mode,
+                rated,
+                chess.STARTING_FEN,
+                stamp,
+                stamp,
+                stamp + timedelta(milliseconds=ms),
+            ),
+        )
+        for side, player in [("white", white), ("black", black)]:
+            kind = "account" if player else ("ai" if req.mode == "ai" else "guest")
+            c.execute(
+                """INSERT INTO game_seats(game_id,color,seat_type,user_id,model_id,local_name,clock_ms)
+                       VALUES(%s,%s,%s,%s,%s,%s,%s)""",
+                (
+                    gid,
+                    side,
+                    kind,
+                    player,
+                    1 if kind == "ai" else None,
+                    req.guest.strip() if kind == "guest" else None,
+                    ms,
+                ),
+            )
+        c.execute("UPDATE games SET state='playing' WHERE game_id=%s", (gid,))
+        g, seats, b = load(c, gid, uid)
+        record(c, g, "game.started", "system", {"mode": req.mode})
+    # Release the lobby lock before the engine thinks.
+    return read_game(UUID(gid), uid)
+
+
+@app.get("/games/{gid}")
+@app.get("/v1/games/{gid}")
+def read_game(gid: UUID, uid=Depends(viewer)):
+    with db() as c:
+        q = queued(c, uid)
+        if q and q["id"] == str(gid):
+            return waiting(q)
+        g, seats, b = load(c, str(gid), uid)
+        expire(c, g, seats, b, now(c))
+        b = sigma(c, g, seats, b)
+        return snapshot(g, seats, b, uid, now(c))
+
+
+@app.post("/v1/games/{gid}/moves")
+def move(gid: UUID, req: MoveCommand, uid=Depends(viewer)):
+    gid = str(gid)
+    fingerprint = hashlib.sha256(req.model_dump_json().encode()).digest()
+    with db() as c:
+        g, seats, b = load(c, gid, uid)
+        old = one(
+            c,
+            """SELECT request_hash,response FROM command_receipts
+                 WHERE game_id=%s AND user_id=%s AND command_id=%s""",
+            (gid, uid, req.commandId),
+        )
+        if old and old["request_hash"] == fingerprint:
+            return json.loads(old["response"])
+        if expire(c, g, seats, b, now(c)):
+            return snapshot(g, seats, b, uid, now(c))
+        code = None
+        if old:
+            code = "COMMAND_REUSED"
+        elif g["version"] != req.expectedVersion or g["state"] != "playing":
+            code = "STALE_VERSION"
+        elif req.expectedPly != len(b.move_stack):
+            code = "STALE_PLY"
+        if code:
+            return JSONResponse(
+                status_code=409,
+                content={
+                    "code": code,
+                    "currentVersion": g["version"],
+                    "requestId": req.commandId,
+                },
+            )
+        if g["mode"] != "local" and seats[color(b)]["user_id"] != uid:
+            raise HTTPException(409, "Wrong turn.")
+        stamp = now(c)
+        if not expire(c, g, seats, b, stamp):
+            b = play(c, g, seats, b, req.uci, stamp)
+            b = sigma(c, g, seats, b)
+        result = snapshot(g, seats, b, uid, now(c))
+        c.execute(
+            """INSERT INTO command_receipts(game_id,user_id,command_id,request_hash,response)
+                     VALUES(%s,%s,%s,%s,%s)""",
+            (gid, uid, req.commandId, fingerprint, json.dumps(result)),
+        )
+        return result
+
+
+@app.post("/games/{gid}/leave")
+@app.post("/v1/games/{gid}/leave")
+def leave(gid: UUID, req: LeaveRequest | None = None, uid=Depends(viewer)):
+    with db() as c:
+        lock_lobby(c)
+        q = queued(c, uid)
+        if q and q["id"] == str(gid):
+            c.execute("DELETE FROM match_queue WHERE id=%s", (str(gid),))
+            return waiting(q) | {"state": "cancelled", "code": None}
+        g, seats, b = load(c, str(gid), uid)
+        if req and req.cancelOnly:
+            raise HTTPException(409, "A player joined. Refresh before resigning.")
+        stamp = now(c)
+        if g["state"] == "playing" and not expire(c, g, seats, b, stamp):
+            if g["mode"] == "local":
+                raise HTTPException(409, "Choose which local seat resigns.")
+            freeze(c, g, seats, b, stamp)
+            finish(
+                c,
+                g,
+                seats,
+                "0-1" if seats["white"]["user_id"] == uid else "1-0",
+                "resign",
+                stamp,
+            )
+        return snapshot(g, seats, b, uid, stamp)
+
+
+@app.post("/v1/games/{gid}/local-finish")
+def local_end(gid: UUID, req: LocalEnd, uid=Depends(viewer)):
+    with db() as c:
+        g, seats, b = load(c, str(gid), uid)
+        if g["mode"] != "local":
+            raise HTTPException(403, "Shared board required.")
+        stamp = now(c)
+        if g["state"] == "playing" and not expire(c, g, seats, b, stamp):
+            freeze(c, g, seats, b, stamp)
+            result = {
+                "draw": "1/2-1/2",
+                "white-resigns": "0-1",
+                "black-resigns": "1-0",
+            }[req.outcome]
+            finish(
+                c,
+                g,
+                seats,
+                result,
+                "agreement" if req.outcome == "draw" else "resign",
+                stamp,
+            )
+        return snapshot(g, seats, b, uid, stamp)
+
+
+class DrawRequest(BaseModel):
+    expectedVersion: int = Field(ge=0)
+    action: Literal["offer", "accept", "decline", "claim"]
+
+
+@app.post("/v1/games/{gid}/draw")
+def draw(gid: UUID, req: DrawRequest, uid=Depends(viewer)):
+    with db() as c:
+        g, seats, b = load(c, str(gid), uid)
+        stamp = now(c)
+        if expire(c, g, seats, b, stamp):
+            return snapshot(g, seats, b, uid, stamp)
+        if g["state"] != "playing" or req.expectedVersion != g["version"]:
+            raise HTTPException(409, "Position changed.")
+        actor = "white" if uid == seats["white"]["user_id"] else "black"
+        if req.action == "claim":
+            if g["mode"] != "local" and actor != color(b):
+                raise HTTPException(409, "Claim on your turn.")
+            reason = (
+                "threefold"
+                if b.is_repetition(3)
+                else "fifty-move"
+                if b.is_fifty_moves()
+                else None
+            )
+            if not reason:
+                raise HTTPException(409, "This position does not support a draw claim.")
+            freeze(c, g, seats, b, stamp)
+            finish(c, g, seats, "1/2-1/2", reason, stamp)
+        else:
+            if g["mode"] not in ("random", "friend"):
+                raise HTTPException(409, "Requires an online human opponent.")
+            if req.action == "offer":
+                if g["drawBy"]:
+                    raise HTTPException(409, "An offer is already pending.")
+                g["drawBy"] = actor
+            else:
+                if not g["drawBy"] or g["drawBy"] == actor:
+                    raise HTTPException(409, "No opponent offer to answer.")
+                g["drawBy"] = None
+            g["version"] += 1
+            c.execute(
+                "UPDATE games SET version=%s WHERE game_id=%s", (g["version"], str(gid))
+            )
+            record(c, g, "draw." + req.action, actor, {})
+            if req.action == "accept":
+                freeze(c, g, seats, b, stamp)
+                finish(c, g, seats, "1/2-1/2", "agreement", stamp)
+        return snapshot(g, seats, b, uid, stamp)
+
+
+@app.get("/v1/me/history")
+def history(before: int | None = None, uid=Depends(viewer)):
+    with db() as c:
+        c.execute(
+            """SELECT e.event_id AS cursor_id,g.game_id AS id,g.mode,g.rated,
+            g.result,g.end_reason,g.ended_at,s.color,s.rating_before,s.rating_after,
+            COALESCE(u.username,o.local_name,'Sigma') AS opponent,t.category
+            FROM game_events e JOIN games g USING(game_id)
+            JOIN game_seats s ON s.game_id=g.game_id AND s.user_id=%s
+            JOIN game_seats o ON o.game_id=g.game_id AND o.color<>s.color
+            LEFT JOIN users u ON u.user_id=o.user_id
+            JOIN time_controls t ON t.time_control_id=g.time_control_id
+            WHERE e.event_type='game.finished' AND (%s IS NULL OR e.event_id<%s)
+            ORDER BY e.event_id DESC LIMIT 21""",
+            (uid, before, before),
+        )
+        rows = c.fetchall()
+        return {
+            "items": rows[:20],
+            "next": rows[19]["cursor_id"] if len(rows) > 20 else None,
+        }
+
+
+@app.get("/v1/games/{gid}/moves")
+def positions(gid: UUID, uid=Depends(viewer)):
+    with db() as c:
+        g, _, _ = load(c, str(gid), uid)
+        c.execute(
+            """SELECT ply,uci,san,fen_after AS fen,clock_after_ms FROM moves
+                     WHERE game_id=%s ORDER BY ply""",
+            (str(gid),),
+        )
+        return {
+            "initialFen": g["initial_fen"],
+            "items": c.fetchall(),
+            "version": g["version"],
+        }
+
+
+def stream_state(gid, token, previous):
+    # Query a compact version first. The game lock is only needed for the full snapshot.
+    with db() as c:
+        session = one(
+            c,
+            """SELECT user_id FROM sessions WHERE token_hash=%s
+                          AND expires_at>NOW(3) AND revoked_at IS NULL""",
+            (digest(token),),
+        )
+        if not session:
+            raise HTTPException(401)
+        uid = session["user_id"]
+        state = one(
+            c,
+            """SELECT g.version,g.state,g.deadline<=NOW(3) AS due
+                    FROM games g JOIN game_seats s USING(game_id)
+                    WHERE g.game_id=%s AND s.user_id=%s""",
+            (str(gid), uid),
+        )
+        if not state:
+            q = queued(c, uid)
+            if not q or q["id"] != str(gid):
+                # Matching can commit between the two reads. Recheck through read_game.
+                state = {"version": -1, "state": "changed", "due": 1}
+            elif previous != ("waiting", 0):
+                return waiting(q)
+            else:
+                return None
+        if (state["state"], state["version"]) == previous and not state["due"]:
+            return None
+    return read_game(gid, uid)
+
+
+@app.websocket("/v1/games/{gid}/live")
+async def live(socket: WebSocket, gid: UUID):
+    origin = socket.headers.get("origin")
+    if origin and origin not in os.getenv("WEB_ORIGINS", "http://localhost:8080").split(
+        ","
+    ):
+        await socket.close(code=1008)
+        return
+    await socket.accept()
+    try:
+        auth = await asyncio.wait_for(socket.receive_json(), timeout=8)
+        if (
+            not isinstance(auth, dict)
+            or not isinstance(auth.get("token"), str)
+            or not 1 <= len(auth["token"]) <= 128
+        ):
+            raise HTTPException(401)
+        previous = None
+        while True:
+            data = await run_in_threadpool(stream_state, gid, auth["token"], previous)
+            if data:
+                previous = (data["state"], data["version"])
+                await socket.send_json({"type": "snapshot", "game": data})
+                if data["state"] == "finished":
+                    await socket.close()
+                    return
+            try:
+                msg = await asyncio.wait_for(socket.receive_text(), timeout=0.5)
+                if msg != "ping":
+                    raise HTTPException(400)
+                await socket.send_text("pong")
+                await asyncio.sleep(0.25)
+            except asyncio.TimeoutError:
+                continue
+    except WebSocketDisconnect:
+        return
+    except (HTTPException, ValueError, KeyError, asyncio.TimeoutError):
+        await socket.close(code=1008)
