@@ -38,3 +38,13 @@ python -m tests.verify_restore
 ```
 
 The last step compares every base table by extended checksum and counts views and triggers. Keep backups outside Git. Restore into a new database before selecting it. DDL statements commit implicitly. On a failed fresh installation, keep the original schema intact and repeat on a new empty schema. No in-place production upgrade was attempted.
+
+## Optional Google sign-in
+
+The schema now has 24 tables. google_handoffs is the fourth operational table. It binds the browser confirmation code to the initiating app instance. The API stores the code hash, verified address, subject and expiry for the handoff. It deletes the row on successful exchange and clears expired rows on new callbacks. Provider tokens are not stored.
+
+If you installed the previous 23-table MySQL version, run only db/migrations/002_google_handoff.sql before upgrading the server. This additive migration is safe to repeat. New installations already include it. To roll the service back, disable Google and use the previous MySQL build while leaving the extra table intact.
+
+Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_COOKIE_SECRET (at least 32 random characters, separate from CODE_SECRET) and GOOGLE_REDIRECT_URI on the server. Register the identical HTTPS URL ending in /v1/auth/google/callback with the provider. Configure the reverse proxy to avoid recording query strings on callback requests. No Google credentials are embedded in Flutter.
+
+When enabled, the app opens the browser and asks the player to copy a single-use handoff code back within five minutes. New accounts still require a profile, Sigma password and email confirmation. First-time linking of existing accounts requires the current Sigma password. Subsequent sign-ins resolve the provider subject. The tests simulate the provider and SMTP boundary. Run an external sign-in and actual email delivery on staging before launch.

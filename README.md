@@ -36,6 +36,6 @@ Without API_URL the client previews the opening. For physical devices use the re
 - Run `python -m unittest discover -s tests -v` and check the skip count. MySQL integration cases require an initialized database ending in _test.
 - In app/ run `flutter pub get`, `dart analyze` and `flutter test`.
 
-This development branch has no production deployment. Google sign-in and production mail delivery still require integration. No personal account or game records were imported.
+This development branch has no production deployment. Google sign-in and production mail delivery require real provider configuration and staging tests. No personal account or game records were imported.
 
 Run `python -m server.deadlines` in another process with the same MySQL configuration to settle games even when both players are offline. The server also checks deadlines when a player connects or submits a command.

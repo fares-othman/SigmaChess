@@ -135,7 +135,11 @@ def viewer(authorization: str = Header(default="")):
 
 
 @router.post("/register", status_code=201)
-def register(req: Registration):
+def register_email(req: Registration):
+    return register(req)
+
+
+def register(req: Registration, *, google_subject=None):
     names = [s.strip() for s in (req.firstName, req.lastName, req.country)]
     if not all(names) or req.birthDate >= date.today() or req.birthDate.year < 1000:
         raise HTTPException(422, "Check profile fields.")
@@ -143,8 +147,8 @@ def register(req: Registration):
     try:
         with db() as c:
             c.execute(
-                """INSERT INTO users(username,email,password_hash,first_name,last_name,birth_date,country)
-                         VALUES(%s,%s,%s,%s,%s,%s,%s)""",
+                """INSERT INTO users(username,email,password_hash,first_name,last_name,birth_date,country,google_subject)
+                         VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",
                 (
                     req.username,
                     req.email,
@@ -152,6 +156,7 @@ def register(req: Registration):
                     *names[:2],
                     req.birthDate,
                     names[2],
+                    google_subject,
                 ),
             )
             uid = c.lastrowid
@@ -243,34 +248,41 @@ def reset(req: Reset):
 @router.post("/login")
 def login(req: Credentials):
     with db() as c:
-        u = one(
-            c,
-            """SELECT *,locked_until>NOW(3) AS blocked FROM users
-                   WHERE username=%s OR email=%s FOR UPDATE""",
-            (req.login, req.login),
-        )
-        if u and u["blocked"]:
-            raise HTTPException(429, "Try again later.")
-        try:
-            hasher.verify(
-                u["password_hash"] if u else DUMMY, req.password.get_secret_value()
-            )
-        except VerifyMismatchError:
-            if u:
-                c.execute(
-                    """UPDATE users SET login_failures=login_failures+1,
-                          locked_until=IF(login_failures>=5,NOW(3)+INTERVAL 5 MINUTE,NULL)
-                          WHERE user_id=%s""",
-                    (u["user_id"],),
-                )
-        else:
-            if u and u["verified_at"]:
-                c.execute(
-                    "UPDATE users SET login_failures=0,locked_until=NULL WHERE user_id=%s",
-                    (u["user_id"],),
-                )
-                return new_session(c, u["user_id"])
+        uid = check_credentials(c, req)
+        if uid is not None:
+            return new_session(c, uid)
     raise HTTPException(401, "Invalid credentials or unverified account.")
+
+
+def check_credentials(c, req: Credentials):
+    u = one(
+        c,
+        """SELECT *,locked_until>NOW(3) AS blocked FROM users
+               WHERE username=%s OR email=%s FOR UPDATE""",
+        (req.login, req.login),
+    )
+    if u and u["blocked"]:
+        raise HTTPException(429, "Try again later.")
+    try:
+        hasher.verify(
+            u["password_hash"] if u else DUMMY, req.password.get_secret_value()
+        )
+    except VerifyMismatchError:
+        if u:
+            c.execute(
+                """UPDATE users SET login_failures=login_failures+1,
+                      locked_until=IF(login_failures>=5,NOW(3)+INTERVAL 5 MINUTE,NULL)
+                      WHERE user_id=%s""",
+                (u["user_id"],),
+            )
+    else:
+        if u and u["verified_at"]:
+            c.execute(
+                "UPDATE users SET login_failures=0,locked_until=NULL WHERE user_id=%s",
+                (u["user_id"],),
+            )
+            return u["user_id"]
+    return None
 
 
 @router.post("/logout")

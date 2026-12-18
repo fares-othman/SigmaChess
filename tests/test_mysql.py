@@ -84,7 +84,7 @@ class MySQLIntegration(TestCase):
                     """SELECT COUNT(*) n FROM information_schema.tables
                 WHERE table_schema=database() AND table_type='BASE TABLE'""",
                 )["n"],
-                23,
+                24,
             )
             self.assertEqual(
                 one(
@@ -363,3 +363,103 @@ class MySQLIntegration(TestCase):
             )
         self.assertEqual(self.get("me", a)["ratings"]["Blitz"], 988)
         self.assertEqual(self.get("me", b)["ratings"]["Blitz"], 1012)
+
+    def test_google_exchange(self):
+        from server.google_login import save_identity
+        from server.auth import digest
+        from fastapi import HTTPException
+
+        v = secrets.token_hex(32)
+        email = "google" + self.suffix + "@example.org"
+        claims = dict(sub="101" + self.suffix, email=email, email_verified=True)
+        with self.assertRaises(HTTPException):
+            save_identity(digest(v).hex(), claims | dict(email_verified=False))
+        profile = dict(
+            username="g" + self.suffix,
+            email=email,
+            password="strong-test-pw",
+            firstName="Sigma",
+            lastName="Chess",
+            birthDate="2001-01-01",
+            country="EG",
+        )
+        path = "auth/google/exchange"
+        with patch.object(app.state, "google", object()):
+            params = dict(verifier=v, proof=save_identity(digest(v).hex(), claims))
+            self.assertTrue(self.post(path, params)["profileRequired"])
+            self.post(path, params | dict(verifier=secrets.token_hex(32)), status=400)
+            self.post(
+                path,
+                params | dict(profile=profile | dict(email="different@example.org")),
+                status=400,
+            )
+            self.assertTrue(
+                self.post(path, params | dict(profile=profile))["verificationRequired"]
+            )
+            self.post(path, params, status=400)
+            self.verify(profile)
+            v = secrets.token_hex(32)
+            params = dict(verifier=v, proof=save_identity(digest(v).hex(), claims))
+            self.assertIn("token", self.post(path, params))
+            self.post(path, params, status=400)
+            acct = self.register("existing")
+            self.verify(acct)
+            v = secrets.token_hex(32)
+            other = claims | dict(sub="102" + self.suffix, email=acct["email"])
+            params = dict(verifier=v, proof=save_identity(digest(v).hex(), other))
+            self.assertTrue(self.post(path, params)["passwordRequired"])
+            self.post(path, params | dict(password="wrong"), status=401)
+            self.assertIn(
+                "token", self.post(path, params | dict(password=acct["password"]))
+            )
+
+    def test_browser_handoff(self):
+        from fastapi import FastAPI
+        from fastapi.responses import RedirectResponse
+        from unittest.mock import AsyncMock
+        from server.google_login import configure
+        from server.auth import digest
+        import re
+
+        site = FastAPI()
+        with patch.dict(
+            os.environ,
+            GOOGLE_CLIENT_ID="test",
+            GOOGLE_CLIENT_SECRET="placeholder",
+            GOOGLE_REDIRECT_URI="https://example.org/v1/auth/google/callback",
+            GOOGLE_COOKIE_SECRET=secrets.token_hex(32),
+        ):
+            configure(site)
+            provider = site.state.google
+            provider.authorize_redirect = AsyncMock(
+                return_value=RedirectResponse("https://example.org/consent")
+            )
+            provider.authorize_access_token = AsyncMock(
+                return_value={
+                    "userinfo": dict(
+                        sub="test" + self.suffix,
+                        email=self.suffix + "@example.org",
+                        email_verified=True,
+                    )
+                }
+            )
+            v = secrets.token_hex(32)
+            with TestClient(site, base_url="https://example.org") as browser:
+                prefix = "/v1/auth/google/"
+                self.assertEqual(browser.get(prefix + "callback").status_code, 400)
+                self.assertEqual(
+                    browser.get(
+                        prefix + "start?challenge=" + digest(v).hex(),
+                        follow_redirects=False,
+                    ).status_code,
+                    307,
+                )
+                callback = browser.get(prefix + "callback")
+                self.assertEqual(callback.headers["cache-control"], "no-store")
+                code = re.search(r"[a-f0-9]{16}", callback.text).group()
+                self.assertTrue(
+                    browser.post(
+                        prefix + "exchange", json={"verifier": v, "proof": code}
+                    ).json()["profileRequired"]
+                )
+                self.assertEqual(browser.get(prefix + "callback").status_code, 400)

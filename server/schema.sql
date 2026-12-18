@@ -340,3 +340,12 @@ INSERT INTO time_controls(time_control_id,category,initial_seconds,increment_sec
 (5,'Blitz',300,3),(6,'Blitz',300,0),(7,'Blitz',180,3),(8,'Blitz',180,0),
 (9,'Bullet',120,0),(10,'Bullet',120,1.5);
 INSERT INTO ai_models(model_id,name,version) VALUES (1,'Sigma','engine_v1');
+-- Additive upgrade for checkouts that installed the 23-table foundation.
+CREATE TABLE IF NOT EXISTS google_handoffs (
+  challenge BINARY(32) PRIMARY KEY,
+  proof_hash BINARY(32) NOT NULL,
+  google_subject VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  email VARCHAR(254) NOT NULL,
+  expires_at DATETIME(3) NOT NULL,
+  INDEX handoff_expiry(expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

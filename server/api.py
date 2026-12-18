@@ -22,6 +22,7 @@ from .auth import digest, router, viewer
 from .contracts import MoveCommand
 from .database import db, one
 from .engine import Engine
+from .google_login import configure
 from .rules import CONTROLS, apply_move, material
 
 app = FastAPI(title="Sigma Chess")
@@ -32,6 +33,7 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Authorization", "Content-Type"],
 )
+configure(app)
 engine = Engine(depth=3)
 
 
