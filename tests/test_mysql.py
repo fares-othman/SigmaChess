@@ -231,3 +231,107 @@ class MySQLIntegration(TestCase):
             self.assertIsNone(
                 one(c, "SELECT * FROM ai_models WHERE version=%s", (self.suffix,))
             )
+
+    def test_socket_and_history(self):
+        from starlette.websockets import WebSocketDisconnect
+
+        a, b, other = [self.account(t) for t in ("stream", "peer", "watch")]
+        pending = self.post("games", dict(mode="friend"), a)
+        path = "games/" + pending["id"]
+        url = "/v1/" + path + "/live"
+
+        def login(ws, h):
+            ws.send_json({"token": h["Authorization"].split()[1]})
+            return ws.receive_json()["game"]
+
+        with self.api.websocket_connect(url) as ws:
+            self.assertEqual(login(ws, a)["state"], "waiting")
+            self.post("games", dict(mode="friend", code=pending["code"]), b)
+            self.assertEqual(ws.receive_json()["game"]["state"], "playing")
+            ws.send_text("ping")
+            self.assertEqual(ws.receive_text(), "pong")
+        with self.api.websocket_connect(url) as ws:
+            with self.assertRaises(WebSocketDisconnect):
+                login(ws, other)
+        self.post(
+            path + "/moves",
+            dict(expectedPly=0, expectedVersion=0, uci="e2e4", commandId="m1"),
+            a,
+        )
+        with self.api.websocket_connect(url) as ws:
+            self.assertEqual(login(ws, b)["moves"], ["e2e4"])
+            self.post(path + "/draw", dict(action="offer", expectedVersion=1), a)
+            self.assertEqual(ws.receive_json()["game"]["drawBy"], "white")
+            self.post(path + "/draw", dict(action="accept", expectedVersion=2), a, 409)
+            self.post(path + "/draw", dict(action="accept", expectedVersion=2), b)
+            self.assertEqual(ws.receive_json()["game"]["result"], "1/2-1/2")
+        self.assertEqual(self.get("me/history", a)["items"][0]["id"], pending["id"])
+        self.assertEqual(self.get("me/history", other)["items"], [])
+        self.assertEqual(self.get(path + "/moves", a)["items"][0]["san"], "e4")
+        self.get(path + "/moves", other, 404)
+
+    def test_claim(self):
+        a = self.account("repeat")
+        g = self.post("games", dict(mode="local"), a)
+        path = "games/" + g["id"]
+        for i, uci in enumerate("g1f3 g8f6 f3g1 f6g8".split() * 2):
+            g = self.post(
+                path + "/moves",
+                dict(expectedPly=i, expectedVersion=i, uci=uci, commandId=str(i)),
+                a,
+            )
+        self.assertTrue(g["canClaim"])
+        self.assertEqual(
+            self.post(path + "/draw", dict(action="claim", expectedVersion=8), a)[
+                "reason"
+            ],
+            "threefold",
+        )
+
+    def test_code_expiry_resend_and_attempt_limit(self):
+        req = self.register("resend")
+        email = req["email"]
+        old = self.codes[email]
+        self.post("auth/resend", dict(email=email))
+        self.assertEqual(old, self.codes[email])
+        with db() as c:
+            c.execute(
+                """UPDATE email_codes ec JOIN users u USING(user_id)
+                       SET ec.expires_at=NOW(3),ec.created_at=NOW(3)-INTERVAL 61 SECOND
+                       WHERE u.email=%s""",
+                (email,),
+            )
+        self.post("auth/verify", dict(email=email, code=old), status=400)
+        self.post("auth/resend", dict(email=email))
+        code = self.codes[email]
+        for _ in range(5):
+            self.post(
+                "auth/verify",
+                dict(email=email, code="123456" if code != "123456" else "234567"),
+                status=400,
+            )
+        self.post("auth/verify", dict(email=email, code=code), status=400)
+
+    def test_seat_guards(self):
+        from uuid import uuid4
+
+        gid = str(uuid4())
+        with self.assertRaises(RuntimeError):
+            with db() as c:
+                c.execute(
+                    """INSERT INTO games(game_id,time_control_id,mode,rated,initial_fen,
+                          started_at,result,turn_started_at,deadline) VALUES(%s,1,'local',0,
+                          'fixture',NOW(),'*',NOW(),NOW()+INTERVAL 1 MINUTE)""",
+                    (gid,),
+                )
+                with self.assertRaises(pymysql.MySQLError):
+                    c.execute(
+                        "UPDATE games SET state='playing' WHERE game_id=%s", (gid,)
+                    )
+                with self.assertRaises(pymysql.MySQLError):
+                    c.execute(
+                        """INSERT INTO game_seats(game_id,color,seat_type,clock_ms)
+                               VALUES(%s,'white','guest',5000)""",
+                        (gid,),
+                    )
+                raise RuntimeError("Discard test fixture")

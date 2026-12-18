@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'clock.dart';
+import 'live.dart';
+import 'history.dart';
 
 import 'dart:math';
 
@@ -45,6 +47,25 @@ class _StudioState extends State<Studio> {
   int rating = 1000, step = 5, epoch = 0;
   bool working = false, polling = false;
   Timer? timer;
+  late final LiveGame live;
+  Map<String, dynamic> ratings = {};
+  int refreshTicks = 0;
+  bool newer(Map<String, dynamic> data) {
+    if (game == null || game!['id'] != data['id']) return false;
+    if (data['state'] == 'waiting' && game!['state'] != 'waiting') return false;
+    return (data['version'] as int) >= (game!['version'] as int);
+  }
+
+  void receive(Map<String, dynamic> fresh) {
+    if (!mounted || working || !newer(fresh)) return;
+    setState(() {
+      if (game?['fen'] != fresh['fen']) selected = '';
+      game = fresh;
+      error = '';
+    });
+    if (fresh['state'] == 'finished') live.close();
+  }
+
   int? uid;
   String control = '10+5';
   bool rated = true;
@@ -56,14 +77,18 @@ class _StudioState extends State<Studio> {
   @override
   void initState() {
     super.initState();
+    live = LiveGame(receive);
     if (connected) {
       loadControls();
-      timer = Timer.periodic(const Duration(seconds: 3), (_) => refreshGame());
+      timer = Timer.periodic(const Duration(seconds: 3), (_) {
+        if (!live.active || ++refreshTicks % 5 == 0) refreshGame();
+      });
     }
   }
 
   @override
   void dispose() {
+    live.close();
     timer?.cancel();
     guest.dispose();
     code.dispose();
@@ -84,6 +109,7 @@ class _StudioState extends State<Studio> {
   }
 
   void clearSession() {
+    live.close();
     accessToken = null;
     epoch++;
     setState(() {
@@ -115,7 +141,9 @@ class _StudioState extends State<Studio> {
         setState(() {
           name = profile['name'];
           rating = profile['rating'];
+          ratings = profile['ratings'];
           game = profile['game'];
+          live.follow(game);
           error = '';
         });
     } catch (e) {
@@ -133,12 +161,10 @@ class _StudioState extends State<Studio> {
     polling = true;
     try {
       final fresh = await request('/games/${g["id"]}');
-      if (mounted && stamp == epoch && !working)
-        setState(() {
-          if (g['fen'] != fresh['fen']) selected = '';
-          game = fresh;
-          error = '';
-        });
+      if (mounted && stamp == epoch && !working && newer(fresh)) {
+        receive(fresh);
+        live.follow(game);
+      }
     } catch (e) {
       if (mounted && stamp == epoch) {
         if (accessToken == null) {
@@ -164,6 +190,7 @@ class _StudioState extends State<Studio> {
       if (mounted && epoch == stamp)
         setState(() {
           game = data;
+          live.follow(game);
           selected = '';
         });
     } catch (e) {
@@ -175,7 +202,10 @@ class _StudioState extends State<Studio> {
         }
       }
     } finally {
-      if (mounted && epoch == stamp) setState(() => working = false);
+      if (mounted && epoch == stamp) {
+        setState(() => working = false);
+        if (error.isNotEmpty) refreshGame();
+      }
     }
   }
 
@@ -526,6 +556,14 @@ class _StudioState extends State<Studio> {
     );
   }
 
+  Future<void> draw(String action) async {
+    final g = game!;
+    await update('/games/${g["id"]}/draw', {
+      'action': action,
+      'expectedVersion': g['version'],
+    });
+  }
+
   Widget gamePanel() {
     final g = game!;
     final waiting = g['state'] == 'waiting',
@@ -571,6 +609,44 @@ class _StudioState extends State<Studio> {
               icon: const Icon(Icons.copy),
             ),
           ),
+        if (ended && g['state'] == 'finished')
+          OutlinedButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ReplayPage(id: g['id'], flipped: !g['myWhite']),
+              ),
+            ),
+            child: const Text('Review moves'),
+          ),
+        if (!ended && !waiting) ...[
+          if (g['canClaim'] == true)
+            OutlinedButton(
+              onPressed: working ? null : () => draw('claim'),
+              child: const Text('Claim draw'),
+            ),
+          if (['friend', 'random'].contains(g['mode']))
+            if (g['drawBy'] == null)
+              OutlinedButton(
+                onPressed: working ? null : () => draw('offer'),
+                child: const Text('Offer draw'),
+              )
+            else if (g['drawBy'] == (g['myWhite'] ? 'white' : 'black'))
+              const Text('Draw offered')
+            else
+              Wrap(
+                children: [
+                  TextButton(
+                    onPressed: working ? null : () => draw('accept'),
+                    child: const Text('Accept draw'),
+                  ),
+                  TextButton(
+                    onPressed: working ? null : () => draw('decline'),
+                    child: const Text('Decline'),
+                  ),
+                ],
+              ),
+        ],
         if (moves.isNotEmpty) MoveHistory(moves: moves),
         const SizedBox(height: 22),
         if (ended)
@@ -625,6 +701,18 @@ class _StudioState extends State<Studio> {
                         '$name · $rating',
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: cream),
+                      ),
+                    ),
+                  if (uid != null && game == null)
+                    IconButton(
+                      tooltip: 'Ratings and history',
+                      color: cream,
+                      icon: const Icon(Icons.history),
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => HistoryPage(ratings: ratings),
+                        ),
                       ),
                     ),
                   TextButton(
