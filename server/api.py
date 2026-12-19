@@ -299,7 +299,10 @@ def play(c, g, seats, b, uci, stamp):
 
 def sigma(c, g, seats, b):
     if g["state"] == "playing" and seats[color(b)]["seat_type"] == "ai":
-        uci = engine.reply(b.copy()).uci()
+        remaining = (g["deadline"] - now(c)).total_seconds() * 1000
+        # Reserve a small margin for committing the move. expire() remains authoritative.
+        budget = max(0, min(2000, remaining - 75))
+        uci = engine.reply(b.copy(), time_ms=budget).uci()
         stamp = now(c)
         if not expire(c, g, seats, b, stamp):
             return play(c, g, seats, b, uci, stamp)
