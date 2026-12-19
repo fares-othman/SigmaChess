@@ -30,6 +30,7 @@ from .social import blocked, lock_lobby, player, relationship, router as social_
 from .rules import CONTROLS, apply_move, material
 
 from .inbox import router as inbox_router, unread_count
+from .password import router as password_router
 from .upgrade import upgrade
 
 
@@ -45,6 +46,7 @@ app.include_router(social_router)
 app.include_router(chat_router)
 app.include_router(inbox_router)
 app.include_router(details_router)
+app.include_router(password_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("WEB_ORIGINS", "http://localhost:8080").split(","),

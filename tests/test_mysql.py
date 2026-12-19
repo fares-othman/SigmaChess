@@ -166,6 +166,93 @@ class MySQLIntegration(TestCase):
         self.assertEqual(len(self.get("notifications", b)["items"]), 1)
         self.get("notifications?before=0", a, 422)
 
+    def test_signed_in_password(self):
+        req = self.register("pro")
+        a = self.verify(req)
+        login = {"login": req["username"], "password": req["password"]}
+        b = {"Authorization": "Bearer " + self.post("auth/login", login)["token"]}
+        other = self.account("second")
+        email = req["email"]
+        root = "account/password/"
+        self.post(root + "send", {}, None, 401)
+        self.post("auth/resend", dict(email=email, purpose="reset"))
+        recovery = self.codes[email]
+        sent = self.post(root + "send", {}, a)
+        self.assertTrue(sent["sent"])
+        self.assertNotIn(req["username"], sent["email"])
+        self.assertFalse(self.post(root + "send", {}, a)["sent"])
+        code = self.codes[email]
+        self.post(root + "verify", {"code": code}, other, 400)
+        grant = self.post(root + "verify", {"code": code}, a)["grant"]
+        self.post(root + "verify", {"code": code}, a, 400)
+        new = {"password": "brand-new-password", "grant": grant}
+        for stranger in (other, b):
+            self.post(root + "change", new, stranger, 400)
+        self.post(root + "change", new | {"password": "short"}, a, 422)
+        self.post(root + "change", new, a)
+        for session in (a, b):
+            self.get("me", session, 401)
+        self.post(
+            "auth/reset",
+            dict(email=email, code=recovery, password="old-recovery-123"),
+            status=400,
+        )
+        self.post("auth/login", login, status=401)
+        fresh = {
+            "Authorization": "Bearer "
+            + self.post("auth/login", login | {"password": new["password"]})["token"]
+        }
+        self.post(root + "change", new, fresh, 400)
+        self.assertEqual(
+            self.get("notifications", fresh)["items"][0]["body"],
+            "Your password was changed.",
+        )
+        self.get("me", other)
+
+    def test_signed_in_code_limits_and_grant_expiry(self):
+        req = self.register("expiry")
+        a = self.verify(req)
+        root = "account/password/"
+        self.post(root + "send", {}, a)
+        code = self.codes[req["email"]]
+        for _ in range(5):
+            self.post(
+                root + "verify",
+                {"code": "000000" if code != "000000" else "111111"},
+                a,
+                400,
+            )
+        self.post(root + "verify", {"code": code}, a, 400)
+
+        def advance():
+            with db() as c:
+                c.execute(
+                    """UPDATE email_codes JOIN users USING(user_id) SET created_at=NOW(3)-INTERVAL 61 SECOND
+                            WHERE email=%s AND purpose='password_change'""",
+                    (req["email"],),
+                )
+
+        for reason in ("resend", "expiry"):
+            advance()
+            self.assertTrue(self.post(root + "send", {}, a)["sent"])
+            grant = self.post(root + "verify", {"code": self.codes[req["email"]]}, a)[
+                "grant"
+            ]
+            if reason == "resend":
+                advance()
+                self.post(root + "send", {}, a)
+            else:
+                with db() as c:
+                    c.execute(
+                        """UPDATE email_codes JOIN users USING(user_id) SET expires_at=NOW(3)
+                               WHERE email=%s AND purpose='password_grant'""",
+                        (req["email"],),
+                    )
+            self.post(
+                root + "change", {"grant": grant, "password": "never-set-123"}, a, 400
+            )
+        self.get("me", a)
+
     def test_account_details_and_photo(self):
         from io import BytesIO
         from PIL import Image
