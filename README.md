@@ -2,6 +2,10 @@
 
 Flutter client, FastAPI server and Python chess engine. MySQL 8.4 is the only application database, including tests. The integration suite uses a real dedicated MySQL instance. Review the [handoff](STATUS.md), [Arabic roadmap](ROADMAP.md), [session tracker](docs/sessions.csv) and [screen checklist](docs/screens.csv).
 
+### Upgrading an existing MySQL installation
+
+Back up the database and follow [the MySQL upgrade notes](docs/mysql.md). Install [003_direct_challenges.sql](db/migrations/003_direct_challenges.sql) after 002 before starting the updated API. Fresh installations already include both migrations.
+
 ### Run the API
 
 Use Python 3.12 and the MySQL 8.4 client and server. Create an empty schema once as an administrator, then run these commands from the checkout. Substitute your local user for sigma_admin. The schema is a fresh install. Do not run it against a populated database.
@@ -26,11 +30,17 @@ cd client
 flutter run -d chrome --web-port 8080 --dart-define=API_URL=http://127.0.0.1:8000
 ```
 
-Without API_URL, choose a play mode to preview the opening. Use the globe or Menu to switch between Arabic and English. The language follows the device on first use and can be saved independently of the signed-in account. The Friends tab currently opens private invitations by code. Puzzles, themes and subscriptions have preview pages only.
+Without API_URL, choose a play mode to preview the opening. Use the globe or Menu to switch between Arabic and English. The language follows the device on first use and can be saved independently of the signed-in account. The Friends tab supports direct challenges and private invitations by code. Puzzles, themes and subscriptions have preview pages only.
 
 To check the UI locally, run `flutter pub get`, `dart analyze` and `flutter test --no-pub` in app/ without an API_URL override. The match request tests inject an in-memory HTTP client.
 
 For physical devices use the reachable HTTPS API origin without a trailing slash or /v1. The generated client/ directory is ignored. Edit app/ and refresh the generated copy using `python prepare_flutter.py --sync`. Session tokens live in memory. Sign in after reopening to recover an active game.
+
+### Friends and challenges
+
+Sign in and open Friends. Search for another verified username, add the player and accept the request on their account. Choose Challenge, set the clock and rated switch, then send. The recipient has five minutes to accept or decline from Friends. The sender plays White. Both players must be free. A private code remains available without adding a friend.
+
+Use Player options to remove a friend, submit a report or block a player. Blocking removes the friendship and cancels pending challenges. Unblocking does not restore a friendship. Reports are stored for later review.
 
 ### Review games and compare results
 
