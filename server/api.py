@@ -23,10 +23,12 @@ from .contracts import MoveCommand
 from .database import db, one
 from .engine import Engine
 from .google_login import configure
+from .social import blocked, lock_lobby, router as social_router
 from .rules import CONTROLS, apply_move, material
 
 app = FastAPI(title="Sigma Chess")
 app.include_router(router)
+app.include_router(social_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("WEB_ORIGINS", "http://localhost:8080").split(","),
@@ -64,14 +66,6 @@ class LocalEnd(BaseModel):
 
 def now(c):
     return one(c, "SELECT NOW(3) AS stamp")["stamp"]
-
-
-def lock_lobby(c):
-    # One short transaction serializes matching and cancellation across workers.
-    one(
-        c,
-        "SELECT time_control_id FROM time_controls WHERE time_control_id=1 FOR UPDATE",
-    )
 
 
 def waiting(q):
@@ -356,8 +350,12 @@ def start(req: Start, uid=Depends(viewer)):
                 pending = one(
                     c,
                     """SELECT * FROM match_queue WHERE mode='random' AND time_control_id=%s
-                             AND rated=%s ORDER BY queued_at LIMIT 1 FOR UPDATE""",
-                    (idx, rated),
+                             AND rated=%s AND NOT EXISTS(
+                                SELECT 1 FROM blocks b WHERE
+                                (b.blocker_id=%s AND b.blocked_id=match_queue.user_id)
+                                OR (b.blocked_id=%s AND b.blocker_id=match_queue.user_id))
+                             ORDER BY queued_at LIMIT 1 FOR UPDATE""",
+                    (idx, rated, uid, uid),
                 )
             elif req.code:
                 pending = one(
@@ -365,7 +363,7 @@ def start(req: Start, uid=Depends(viewer)):
                     "SELECT * FROM match_queue WHERE code=%s FOR UPDATE",
                     (req.code.strip().upper(),),
                 )
-                if not pending:
+                if not pending or blocked(c, uid, pending["user_id"]):
                     raise HTTPException(404, "Invitation unavailable.")
                 if (idx, rated) != (pending["time_control_id"], bool(pending["rated"])):
                     raise HTTPException(

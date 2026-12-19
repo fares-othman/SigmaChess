@@ -1,6 +1,6 @@
 # Sigma Chess • 19 December 2026
 
-[PR 2](https://github.com/fares-othman/SigmaChess/pull/2) merged at 12f7c88 after all checks passed. Continue S41–S45 on fares/live-review. Push tested increments without force and leave the new PR open for review.
+[PR 3](https://github.com/fares-othman/SigmaChess/pull/3) merged at 24d14fd. Continue S36–S38 on fares/friends-challenges. Three MySQL relationship tests and the existing live smoke pass. Next add direct challenge lifecycle and Flutter controls.
 
 ## Branch checkpoint
 
