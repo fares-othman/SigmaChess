@@ -55,6 +55,13 @@ Future<void> main() async {
     await play(0, 'e2e4');
     await play(1, 'd7d5');
     await captured.future.timeout(timeout);
+    final review = await request('$path/moves');
+    check(
+      review['items'].length == 2 &&
+          review['items'][1]['ply'] == 2 &&
+          review['items'][1]['uci'] == 'd7d5',
+      'Missing in-game history',
+    );
     updates.close();
     final take = await play(2, 'e4d5');
     final retry = await play(2, 'e4d5');
@@ -69,6 +76,41 @@ Future<void> main() async {
     accessToken = black;
     final history = await request('/me/history');
     check(history['items'][0]['id'] == lobby['id'], 'Missing history');
+    final opponent = history['items'][0]['opponent'];
+    final filter = '/me/history?opponent=$opponent&speed=Bullet&mode=friend';
+    final wins = await request('$filter&outcome=win');
+    check(
+      wins['items'].single['id'] == lobby['id'] && wins['record']['win'] == 1,
+      'Wrong result for black',
+    );
+    final profile = wins['profile'] as Map;
+    check(
+      profile.length == 3 &&
+          profile['username'] == opponent &&
+          profile['country'] == 'EG' &&
+          profile['ratings'].length == 6,
+      'Unexpected public profile',
+    );
+    final losses = await request('$filter&outcome=loss');
+    check(
+      losses['items'].isEmpty && losses['record']['win'] == 1,
+      'Result filter changed totals',
+    );
+    final older = await request(
+      '$filter&before=${wins['items'].single['cursor_id']}',
+    );
+    check(
+      older['items'].isEmpty && older['record']['win'] == 1,
+      'Cursor changed totals',
+    );
+    final other = await request('/me/history?opponent=$opponent&speed=Rapid');
+    check(
+      other['items'].isEmpty && other['record']['win'] == 0,
+      'Wrong speed filter',
+    );
+    accessToken = white;
+    final own = await request('/me/history?outcome=loss');
+    check(own['items'].single['id'] == lobby['id'], 'Wrong result for white');
     print(
       'Dart REST + WebSocket OK for pairing, moves, retry, reconnect, result and history.',
     );

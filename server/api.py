@@ -586,25 +586,97 @@ def draw(gid: UUID, req: DrawRequest, uid=Depends(viewer)):
 
 
 @app.get("/v1/me/history")
-def history(before: int | None = None, uid=Depends(viewer)):
+def history(
+    before: int | None = None,
+    uid=Depends(viewer),
+    *,
+    opponent: str | None = None,
+    speed: Literal["Rapid", "Blitz", "Bullet"] | None = None,
+    mode: Literal["random", "friend", "local", "ai"] | None = None,
+    rated: bool | None = None,
+    outcome: Literal["win", "loss", "draw"] | None = None,
+):
+    # Every page and aggregate is anchored to the authenticated player's seat.
+    source = """ FROM game_events e JOIN games g USING(game_id)
+        JOIN game_seats s ON s.game_id=g.game_id AND s.user_id=%s
+        JOIN game_seats o ON o.game_id=g.game_id AND o.color<>s.color
+        LEFT JOIN users u ON u.user_id=o.user_id
+        JOIN time_controls t ON t.time_control_id=g.time_control_id
+        WHERE e.event_type='game.finished'"""
+    params = [uid]
+    result = """CASE WHEN g.result='1/2-1/2' THEN 'draw'
+        WHEN (s.color='white' AND g.result='1-0')
+          OR (s.color='black' AND g.result='0-1') THEN 'win'
+        ELSE 'loss' END"""
+    extra = {}
     with db() as c:
+        if opponent is not None:
+            if not (
+                3 <= len(opponent) <= 32
+                and opponent.isascii()
+                and opponent.replace("_", "a").isalnum()
+            ):
+                raise HTTPException(422, "Check the username.")
+            player = one(
+                c,
+                """SELECT user_id,username,country FROM users u
+                WHERE username=%s AND verified_at IS NOT NULL AND NOT EXISTS(
+                  SELECT 1 FROM blocks b
+                  WHERE (b.blocker_id=%s AND b.blocked_id=u.user_id)
+                     OR (b.blocked_id=%s AND b.blocker_id=u.user_id))""",
+                (opponent, uid, uid),
+            )
+            if not player:
+                raise HTTPException(404, "Player unavailable.")
+            oid = player.pop("user_id")
+            c.execute("SELECT category,rating FROM ratings WHERE user_id=%s", (oid,))
+            player["ratings"] = {r["category"]: r["rating"] for r in c.fetchall()}
+            extra["profile"] = player
+            source += " AND o.user_id=%s"
+            params.append(oid)
+        for column, value in (
+            ("t.category", speed),
+            ("g.mode", mode),
+            ("g.rated", rated),
+        ):
+            if value is not None:
+                source += " AND " + column + "=%s"
+                params.append(value)
+        # A result filter or page cursor must not change the head-to-head totals.
+        if opponent is not None:
+            c.execute(
+                "SELECT "
+                + result
+                + " AS outcome,COUNT(*) AS total"
+                + source
+                + " GROUP BY outcome",
+                tuple(params),
+            )
+            counts = dict(win=0, draw=0, loss=0)
+            for row in c.fetchall():
+                counts[row["outcome"]] = row["total"]
+            extra["record"] = counts
+        if outcome is not None:
+            source += " AND (" + result + ")=%s"
+            params.append(outcome)
+        if before is not None:
+            source += " AND e.event_id<%s"
+            params.append(before)
         c.execute(
             """SELECT e.event_id AS cursor_id,g.game_id AS id,g.mode,g.rated,
             g.result,g.end_reason,g.ended_at,s.color,s.rating_before,s.rating_after,
-            COALESCE(u.username,o.local_name,'Sigma') AS opponent,t.category
-            FROM game_events e JOIN games g USING(game_id)
-            JOIN game_seats s ON s.game_id=g.game_id AND s.user_id=%s
-            JOIN game_seats o ON o.game_id=g.game_id AND o.color<>s.color
-            LEFT JOIN users u ON u.user_id=o.user_id
-            JOIN time_controls t ON t.time_control_id=g.time_control_id
-            WHERE e.event_type='game.finished' AND (%s IS NULL OR e.event_id<%s)
-            ORDER BY e.event_id DESC LIMIT 21""",
-            (uid, before, before),
+            COALESCE(u.username,o.local_name,'Sigma') AS opponent,t.category,"""
+            + result
+            + " AS outcome"
+            + source
+            + " ORDER BY e.event_id DESC LIMIT 21",
+            tuple(params),
         )
         rows = c.fetchall()
         return {
             "items": rows[:20],
             "next": rows[19]["cursor_id"] if len(rows) > 20 else None,
+            **extra,
         }
 
 
