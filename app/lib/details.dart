@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:file_selector/file_selector.dart';
+import 'profile_inputs.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'board.dart';
@@ -72,20 +73,8 @@ class _AccountDetailsState extends State<AccountDetails> {
   });
 
   Future<void> pick() => run(() async {
-    const formats = XTypeGroup(
-      label: 'JPEG / PNG',
-      extensions: ['png', 'jpg', 'jpeg'],
-      mimeTypes: ['image/png', 'image/jpeg'],
-      uniformTypeIdentifiers: ['public.png', 'public.jpeg'],
-    );
-    final file = await openFile(acceptedTypeGroups: [formats]);
-    if (file == null || !mounted) return;
-    if (await file.length() > 2097152)
-      throw Exception('Invalid profile photo.');
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
-    if (bytes.isEmpty || bytes.length > 2097152)
-      throw Exception('Invalid profile photo.');
+    final bytes = await choosePhoto();
+    if (!mounted || bytes == null) return;
     photo = bytes;
     changedPhoto = true;
   });
@@ -102,24 +91,7 @@ class _AccountDetailsState extends State<AccountDetails> {
     if (mounted) widget.onSaved();
   });
 
-  Future<void> birthday() async {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final last = DateTime(today.year, today.month, today.day - 1);
-    final first = DateTime(1000);
-    final current = DateTime.tryParse(fields['birthDate']!.text);
-    final value = await showDatePicker(
-      context: context,
-      firstDate: first,
-      lastDate: last,
-      initialDate:
-          current == null || current.isBefore(first) || current.isAfter(last)
-          ? DateTime(2000)
-          : current,
-    );
-    if (mounted && value != null)
-      fields['birthDate']!.text = value.toIso8601String().split('T').first;
-  }
-
+  Future<void> birthday() => chooseBirthday(context, fields['birthDate']!);
   Widget field(String key) => Padding(
     padding: const EdgeInsets.only(bottom: 16),
     child: TextField(

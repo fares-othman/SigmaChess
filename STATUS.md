@@ -1,6 +1,6 @@
 # Sigma Chess • 19 December 2026
 
-S49 profile editing merged by [PR 9](https://github.com/fares-othman/SigmaChess/pull/9). Password change tested with a captured mailbox, 48 server tests on disposable MySQL 8.4, live Dart, restore, analyzer and 39 Flutter tests. Next S15 optional signup photo. Device and external email checks remain open.
+S49 merged in [PR 10](https://github.com/fares-othman/SigmaChess/pull/10). S15 signup details and optional photo passed 49 backend tests, live REST and WebSocket, 25-table restore, analyzer and 41 Flutter tests. Google provider, SMTP and native file dialogs still need live checks.
 
 ## Branch checkpoint
 
@@ -45,4 +45,4 @@ See docs/mysql.md, docs/protocol.md and .github/workflows/sigma.yml for reproduc
 
 ## Resume
 
-Check the remote branch SHA and uncommitted changes first. Resume with S12–S15 for identity and session persistence, or S15 for registration photo. Run dart analyze and flutter test from app/ after flutter pub get. Use python prepare_flutter.py --sync only with an existing generated client/. The original schedule is an estimate. docs/sessions.csv records finished and partial work out of order. Preserve sources/ and avoid force pushes. Log evidence before advancing an item to done.
+Check the remote branch SHA and uncommitted changes first. Resume with S12–S15 for identity and session persistence, or S14 for session renewal. Run dart analyze and flutter test from app/ after flutter pub get. Use python prepare_flutter.py --sync only with an existing generated client/. The original schedule is an estimate. docs/sessions.csv records finished and partial work out of order. Preserve sources/ and avoid force pushes. Log evidence before advancing an item to done.
