@@ -1,3 +1,4 @@
+import 'social.dart';
 import 'live_review.dart';
 import 'review_bar.dart';
 import 'navigation.dart';
@@ -110,6 +111,20 @@ class _StudioState extends State<Studio> {
   late final LiveGame live;
   Map<String, dynamic> ratings = {};
   int refreshTicks = 0;
+  DateTime? challengeUntil;
+  bool checkingChallenge = false;
+
+  Future<void> recoverChallenge() async {
+    if (checkingChallenge || working || uid == null || game != null) return;
+    checkingChallenge = true;
+    try {
+      await loadProfile();
+      if (game != null) challengeUntil = null;
+    } finally {
+      checkingChallenge = false;
+    }
+  }
+
   Map<String, dynamic>? deferred;
   bool newer(Map<String, dynamic> data) {
     if (game == null || game!['id'] != data['id']) return false;
@@ -168,6 +183,9 @@ class _StudioState extends State<Studio> {
     if (connected) {
       loadControls();
       timer = Timer.periodic(const Duration(seconds: 3), (_) {
+        if (section != Section.friends &&
+            challengeUntil?.isAfter(DateTime.now()) == true)
+          recoverChallenge();
         if (!live.active || ++refreshTicks % 5 == 0) refreshGame();
       });
     }
@@ -199,6 +217,7 @@ class _StudioState extends State<Studio> {
   void clearSession() {
     live.close();
     deferred = null;
+    challengeUntil = null;
     accessToken = null;
     code.clear();
     guest.clear();
@@ -871,8 +890,18 @@ class _StudioState extends State<Studio> {
           const SizedBox(height: 24),
           FilledButton(
             onPressed: () => choose('friend'),
-            child: Text(tr('Challenge a friend')),
+            child: Text(
+              tr(uid == null ? 'Challenge a friend' : 'Private invitation'),
+            ),
           ),
+          if (uid != null)
+            FriendsPanel(
+              clocks: controls,
+              onMatch: recoverChallenge,
+              onSent: () => challengeUntil = DateTime.now().add(
+                const Duration(minutes: 5, seconds: 10),
+              ),
+            ),
         ],
       );
     }
