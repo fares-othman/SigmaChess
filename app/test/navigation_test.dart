@@ -7,7 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  for (final size in [const Size(360, 800), const Size(1440, 900)]) {
+  for (final size in [
+    const Size(320, 640),
+    const Size(360, 800),
+    const Size(900, 700),
+    const Size(1440, 900),
+  ]) {
     for (final lang in ['en', 'ar']) {
       testWidgets(
         'Navigation, invitation draft and unavailable features $size $lang',

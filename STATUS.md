@@ -1,13 +1,13 @@
 # Sigma Chess • 19 December 2026
 
-[Pull request 1](https://github.com/fares-othman/SigmaChess/pull/1) landed on main at 637c190. S16, S17 and S50 are on fares/flutter-ar-en. Push each tested increment to this branch and leave the merge for owner review.
+[Pull request 1](https://github.com/fares-othman/SigmaChess/pull/1) landed on main at 637c190. S16, S17 and S50 are on [PR 2](https://github.com/fares-othman/SigmaChess/pull/2) from fares/flutter-ar-en. Push each tested increment to this branch and leave the merge for owner review.
 
 ## Branch checkpoint
 
 - 28 done, 16 partial, 46 planned. See docs/sessions.csv. These are task counts, not a release percentage.
 - Play opens first. Compact layouts use bottom tabs. Wider layouts use the header. Arabic and English preferences persist on this device when preference storage is available. Tokens stay in memory.
 - The Friends shortcut uses the existing private invitation flow. Puzzles, themes and subscription are coming-soon screens. The artwork comes from sources/6_Logo_Design/SigmaChess.png.
-- Flutter tests cover both languages at 360×800 and 1440×900, changing window size, invitation drafts, promotion notation and board orientation. Mock HTTP tests double-tap a rated 2+1.5 game on an Arabic phone and English desktop, check one identical request each and return from a synthetic finished game. These tests do not replace device or design review.
+- Flutter tests cover both languages at 320×640, 360×800, 900×700 and 1440×900, changing window size, invitation drafts, promotion notation and board orientation. Mock HTTP tests double-tap a rated 2+1.5 game on an Arabic phone and English desktop, check one identical request each and return from a synthetic finished game. These tests do not replace device or design review.
 
 ## What works locally
 
@@ -23,7 +23,7 @@ Flutter checks were rerun on this branch. Database, Python and live transport ro
 | Check | Observed locally |
 |---|---|
 | Python 3.12 against MySQL Community 8.4.13 | 21 passed, 0 skipped |
-| Flutter 3.50.3 and Dart 3.14.3 | 16 widget and unit tests passed, analyzer clean |
+| Flutter 3.50.3 and Dart 3.14.3 | 20 widget and unit tests passed, analyzer clean |
 | Release web compilation | Passed with a loopback API address |
 | Real Dart transport to Uvicorn over HTTP and WebSocket | Two test accounts paired, moved, retried a capture, reconnected and retrieved history |
 | MySQL upgrade | Applied 002 twice to the earlier 23-table schema, ending with 24 tables and all 10 clocks |
@@ -34,7 +34,7 @@ See docs/mysql.md, docs/protocol.md and .github/workflows/sigma.yml for reproduc
 ## Remaining work and decisions
 
 1. Run real SMTP and Google flows on HTTPS staging. Add durable session restoration on supported platforms, token rotation, avatar upload and route-level abuse protection. The current client stores its token only in memory and can recover an active match after signing back in.
-2. Complete screen-by-screen mobile and desktop acceptance. The tested layouts are 360×800 and 1440×900 widget surfaces. Native builds and physical devices are unverified.
+2. Complete screen-by-screen mobile and desktop acceptance. The tested layouts are 320×640, 360×800, 900×700 and 1440×900 widget surfaces. Native builds and physical devices are unverified.
 3. Add social relationships, named challenges, blocking, chat, reports and notifications. A filtered history, head-to-head views and browsing prior positions during live play remain open.
 4. Benchmark matching and live subscriptions before scaling. They use a serialized queue and MySQL version polling. The event log has no separate delivery worker. The starter engine runs inside the move transaction. Complete independent models, hybrid inference, review jobs and developer diagnostics before release.
 5. Confirm the provisional rating policy (K=24 and fixed AI baseline 1000), host, domain, physical restore drill and deployment approvals. No deployment, public release or automatic scheduler has been created.

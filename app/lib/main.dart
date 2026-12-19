@@ -956,7 +956,13 @@ class _StudioState extends State<Studio> {
                           ),
                         ),
                       ),
-                      if (wide && tabs != null) ...[tabs, const Spacer()],
+                      if (wide && tabs != null) ...[
+                        Expanded(
+                          flex: 5,
+                          child: FittedBox(fit: BoxFit.scaleDown, child: tabs),
+                        ),
+                        const Spacer(),
+                      ],
                       IconButton(
                         tooltip: context.arabic ? 'English' : 'العربية',
                         icon: const Icon(Icons.language, color: cream),
