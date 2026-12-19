@@ -8,6 +8,8 @@ extension StudioStrings on BuildContext {
   // Only surface known messages. Transport exceptions can include a private URL.
   String notice(String raw) {
     final label = raw.replaceFirst(RegExp(r'^Exception: '), '');
+    if (label.startsWith('Check fields: '))
+      return tr('Check the entered values.');
     return tr(
       translations.containsKey(label)
           ? label
@@ -17,6 +19,17 @@ extension StudioStrings on BuildContext {
 }
 
 const translations = <String, String>{
+  'Guest': 'ضيف',
+  'Opponent': 'الخصم',
+  'Google sign-in is not configured.': 'تسجيل الدخول بحساب Google غير مفعّل.',
+  'A verified Google address is required.': 'استخدم بريد Google مؤكّدًا.',
+  'Restart Google sign-in.': 'ابدأ تسجيل الدخول باستخدام Google من جديد.',
+  'Google sign-in failed. Please retry.':
+      'تعذّر تسجيل الدخول باستخدام Google. حاول مجددًا.',
+  'Invalid or expired sign-in code.': 'رمز الدخول غير صحيح أو انتهت صلاحيته.',
+  'Account changed.': 'تغيّر الحساب.',
+  'Account already linked.': 'الحساب مرتبط بالفعل.',
+  'Use the verified address.': 'استخدم البريد الإلكتروني المؤكّد.',
   'Sign in': 'تسجيل الدخول',
   'Sign out': 'تسجيل الخروج',
   'Continue with Google': 'المتابعة باستخدام Google',

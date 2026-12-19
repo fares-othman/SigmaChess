@@ -138,7 +138,7 @@ class _StudioState extends State<Studio> {
   String control = '10+5';
   bool rated = false;
   List<String> controls = [];
-  final guest = TextEditingController(text: 'Guest');
+  final guest = TextEditingController();
   final random = Random.secure();
   final code = TextEditingController();
 
@@ -181,7 +181,7 @@ class _StudioState extends State<Studio> {
     deferred = null;
     accessToken = null;
     code.clear();
-    guest.text = 'Guest';
+    guest.clear();
     ratings = {};
     section = Section.play;
     upcoming = null;
@@ -310,6 +310,7 @@ class _StudioState extends State<Studio> {
   }
 
   Future<void> start({bool join = false}) async {
+    if (working || game != null) return;
     if (uid == null) {
       await account();
       return;
@@ -319,14 +320,22 @@ class _StudioState extends State<Studio> {
       return;
     }
     if (controls.isEmpty) {
+      final stamp = epoch;
+      setState(() => working = true);
       await loadControls();
-      if (!mounted || controls.isEmpty) return;
+      if (!mounted || stamp != epoch) return;
+      setState(() => working = false);
+      if (controls.isEmpty || game != null) return;
     }
     await update('/games', {
       'mode': mode,
       'timeControl': control,
       'rated': rated,
-      'guest': mode == 'local' ? guest.text : 'Guest',
+      'guest': mode == 'local'
+          ? (guest.text.trim().isEmpty
+                ? context.tr('Guest')
+                : guest.text.trim())
+          : 'Guest',
       'code': join ? code.text.trim() : '',
     });
   }
@@ -486,7 +495,9 @@ class _StudioState extends State<Studio> {
             : List<String>.from(g['moves']);
     final flipped = g != null && g['myWhite'] == false;
     final white = g?['white'] as String? ?? context.tr('White pieces'),
-        black = g?['black'] as String? ?? context.tr('Black pieces');
+        black = g?['state'] == 'waiting'
+            ? context.tr('Opponent')
+            : g?['black'] as String? ?? context.tr('Black pieces');
     final targets = selected.isEmpty
         ? <String>{}
         : List<String>.from(g?['legal'] ?? [])
@@ -583,15 +594,19 @@ class _StudioState extends State<Studio> {
         if (mode == 'local')
           TextField(
             controller: guest,
+            enabled: !working,
             maxLength: 60,
-            decoration: InputDecoration(labelText: context.tr('Black player')),
+            decoration: InputDecoration(
+              labelText: context.tr('Black player'),
+              hintText: context.tr('Guest'),
+            ),
           )
         else
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(context.tr('Rated')),
             value: rated,
-            onChanged: (v) => setState(() => rated = v),
+            onChanged: working ? null : (v) => setState(() => rated = v),
           ),
         const SizedBox(height: 7),
         FilledButton(
@@ -611,6 +626,7 @@ class _StudioState extends State<Studio> {
           const SizedBox(height: 12),
           TextField(
             controller: code,
+            enabled: !working,
             textDirection: TextDirection.ltr,
             decoration: InputDecoration(
               labelText: context.tr('Invitation code'),
@@ -669,6 +685,9 @@ class _StudioState extends State<Studio> {
                       ? 'White to move'
                       : 'Black to move'),
           ),
+          textDirection: ended && g['result'] != null
+              ? TextDirection.ltr
+              : null,
         ),
         Text(
           "${g['timeControl']}   ·   ${context.tr(g['rated'] ? 'Rated' : 'Unrated')}",
@@ -852,7 +871,21 @@ class _StudioState extends State<Studio> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(flex: 6, child: boardPanel()),
+        Expanded(
+          flex: 6,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: (MediaQuery.sizeOf(context).height - 355).clamp(
+                  360.0,
+                  640.0,
+                ),
+              ),
+              child: boardPanel(),
+            ),
+          ),
+        ),
         const SizedBox(width: 30),
         Expanded(flex: 4, child: panel),
       ],
