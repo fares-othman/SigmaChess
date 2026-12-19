@@ -1,4 +1,5 @@
 import 'social.dart';
+import 'chat.dart';
 import 'live_review.dart';
 import 'review_bar.dart';
 import 'navigation.dart';
@@ -820,6 +821,23 @@ class _StudioState extends State<Studio> {
                 ],
               ),
         ],
+        if (g['state'] == 'playing' && ['friend', 'random'].contains(g['mode']))
+          ExpansionTile(
+            key: ValueKey('chat-${g["id"]}'),
+            title: Text(context.tr('Game chat')),
+            subtitle: Text(
+              context.tr('Messages disappear when the game ends.'),
+            ),
+            children: [
+              SizedBox(
+                height: 320,
+                child: ChatThread(
+                  path: '/games/${g["id"]}/chat',
+                  temporary: true,
+                ),
+              ),
+            ],
+          ),
         if (moves.isNotEmpty)
           MoveHistory(
             moves: moves,
