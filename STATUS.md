@@ -4,7 +4,7 @@
 
 ## Branch checkpoint
 
-The live review cursor passes three tests covering new moves, stale responses, interrupted requests and retry. Live and saved review are wired. 26 Flutter tests pass, including Arabic and English moves during review, live clock updates, timeout, retry and board flip. MySQL 8.4.13 passed the extended live smoke and two privacy tests. Next wire the history filters into Flutter.
+The live review cursor passes three tests covering new moves, stale responses, interrupted requests and retry. Live and saved review are wired. 26 Flutter tests pass, including Arabic and English moves during review, live clock updates, timeout, retry and board flip. MySQL 8.4.13 passed the extended live smoke and two privacy tests. Profile lookup and filters are wired in My Games. 28 Flutter tests pass. Next run release build and final integration checks.
 
 
 - 28 done, 16 partial, 46 planned. See docs/sessions.csv. These are task counts, not a release percentage.
