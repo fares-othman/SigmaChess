@@ -4,7 +4,7 @@ Flutter client, FastAPI server and Python chess engine. MySQL 8.4 is the only ap
 
 ### Upgrading an existing MySQL installation
 
-Back up the database and follow [the MySQL upgrade notes](docs/mysql.md). Install [003_direct_challenges.sql](db/migrations/003_direct_challenges.sql) after 002 before starting the updated API. Fresh installations already include both migrations.
+FastAPI checks MySQL before serving requests. It applies missing upgrades 002 and 003 once on supported older installations when the account has the required DDL permissions. Current schemas need no DDL privileges. For production, back up first and run `python -m server.upgrade` as a deployment step with a separate migration account, then start the API with the restricted runtime account. See [upgrade notes](docs/mysql.md). Ship db/migrations/ with the server.
 
 ### Run the API
 
