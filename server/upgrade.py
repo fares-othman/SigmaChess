@@ -80,6 +80,11 @@ def pending(c):
         raise RuntimeError(
             "Incompatible notifications.created_at. Review 005 before starting."
         )
+    avatar = tables["users"].get("avatar")
+    if not avatar:
+        steps.append("006_avatar.sql")
+    elif avatar["kind"] != "mediumblob" or avatar["nullable"] != "YES":
+        raise RuntimeError("Incompatible users.avatar. Review 006 before starting.")
     return steps
 
 
@@ -123,5 +128,5 @@ if __name__ == "__main__":
     print(
         "Applied " + ", ".join(applied)
         if applied
-        else "MySQL schema is current through 005."
+        else "MySQL schema is current through 006."
     )

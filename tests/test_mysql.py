@@ -166,6 +166,53 @@ class MySQLIntegration(TestCase):
         self.assertEqual(len(self.get("notifications", b)["items"]), 1)
         self.get("notifications?before=0", a, 422)
 
+    def test_account_details_and_photo(self):
+        from io import BytesIO
+        from PIL import Image
+        import base64
+
+        a, b = self.account("edit"), self.account("other")
+        initial = self.get("account", a)
+        self.get("account", None, 401)
+        body = dict(
+            firstName="  علي ", lastName="Test", country="Egypt", birthDate="2004-12-01"
+        )
+        for invalid in [
+            dict(email="new@example.org"),
+            dict(username="changed"),
+            dict(photo="not a photo"),
+            dict(photo="dGVzdA=="),
+            dict(firstName="  "),
+            dict(birthDate="2999-01-01"),
+        ]:
+            self.post("account", body | invalid, a, 422)
+        self.assertEqual(self.get("account", a), initial)
+        raw = BytesIO()
+        Image.new("RGB", (400, 250), "red").save(raw, "PNG")
+        image = base64.b64encode(raw.getvalue()).decode()
+        self.assertTrue(self.post("account", body | {"photo": image}, a)["changed"])
+        current = self.get("account", a)
+        self.assertEqual(current["firstName"], "علي")
+        self.assertEqual(current["username"], initial["username"])
+        self.assertEqual(current["email"], initial["email"])
+        self.assertIsNone(self.get("account", b)["photo"])
+        self.assertEqual(self.get("me", a)["photo"], current["photo"])
+        public = self.get("me/history?opponent=" + initial["username"], b)["profile"]
+        self.assertEqual(public["photo"], current["photo"])
+        self.assertEqual(set(public), {"photo", "username", "country", "ratings"})
+        with Image.open(BytesIO(base64.b64decode(current["photo"]))) as im:
+            self.assertEqual((im.format, im.size), ("JPEG", (256, 256)))
+        self.assertFalse(self.post("account", body, a)["changed"])
+        self.assertEqual(self.get("account", a)["photo"], current["photo"])
+        notices = self.get("notifications", a)
+        self.assertEqual(notices["unread"], 2)
+        self.assertEqual(
+            notices["items"][0]["body"],
+            "Your account details were successfully updated.",
+        )
+        self.post("account", body | {"photo": None}, a)
+        self.assertIsNone(self.get("account", a)["photo"])
+
     def test_match(self):
         a, b, x = [self.account(t) for t in "abx"]
         payload = dict(mode="random", timeControl="2+1.5")

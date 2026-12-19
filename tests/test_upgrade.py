@@ -86,6 +86,7 @@ class UpgradeTest(unittest.TestCase):
                     "003_direct_challenges.sql",
                     "004_game_chat.sql",
                     "005_notification_time.sql",
+                    "006_avatar.sql",
                 ],
             ],
         )
