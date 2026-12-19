@@ -49,8 +49,8 @@ S47,15/02/2027,دردشة المباراة المؤقتة وقيود الحظر,
 S48,16/02/2027,صندوق النظام والإشعارات,تظل رسائل الصديق بعد الدخول وتختفي دردشة المباراة بعد النهاية,done,Private inbox with account notices and read status in Arabic and English
 S49,17/02/2027,تعديل الحساب والصورة وتغيير كلمة المرور برمز,تظل رسائل الصديق بعد الدخول وتختفي دردشة المباراة بعد النهاية,done,Profile photo and details plus session-bound email code password change
 S50,18/02/2027,صفحات قريبًا للألغاز والثيم والاشتراك والرجوع للعب,تظل رسائل الصديق بعد الدخول وتختفي دردشة المباراة بعد النهاية,done,Three coming-soon pages and return paths tested in both languages
-S51,21/02/2027,مراجعة مصدر بيانات التدريب وترخيص مباريات الأساتذة,تتساوى النتيجة والنقلة عند نفس العمق وتظهر النتائج الجزئية صراحة,planned,
-S52,22/02/2027,تقسيم التدريب والتحقق والاختبار حسب المباراة وتثبيت البذور,تتساوى النتيجة والنقلة عند نفس العمق وتظهر النتائج الجزئية صراحة,planned,
+S51,21/02/2027,مراجعة مصدر بيانات التدريب وترخيص مباريات الأساتذة,تتساوى النتيجة والنقلة عند نفس العمق وتظهر النتائج الجزئية صراحة,done,Verified Lichess January 2025 broadcasts source checksum and CC BY-SA 4.0 terms
+S52,22/02/2027,تقسيم التدريب والتحقق والاختبار حسب المباراة وتثبيت البذور,تتساوى النتيجة والنقلة عند نفس العمق وتظهر النتائج الجزئية صراحة,done,Seeded split on 498 unique games and 17372 labelled candidate moves
 S53,23/02/2027,تقييم موحد من منظور الأبيض ونتائج المات,تتساوى النتيجة والنقلة عند نفس العمق وتظهر النتائج الجزئية صراحة,done,Shared white evaluation with mate distance and draw tests
 S54,24/02/2027,تنفيذ Minimax وAlpha-Beta بترتيب واحد,تتساوى النتيجة والنقلة عند نفس العمق وتظهر النتائج الجزئية صراحة,done,Stable move ordering and fixed-depth equality tests
 S55,25/02/2027,قياس العقد والتقليم والعمق المكتمل والمهلة,تتساوى النتيجة والنقلة عند نفس العمق وتظهر النتائج الجزئية صراحة,done,Developer JSON comparison with timeouts and completed depth

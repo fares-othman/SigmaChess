@@ -13,3 +13,7 @@ build/
 *-backup.sql
 .ruff_cache/
 .flutter-plugins-dependencies
+
+# Generated local training artifacts
+training/local/
+*.pgn.zst
