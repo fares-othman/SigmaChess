@@ -4,7 +4,7 @@
 
 ## Branch checkpoint
 
-Language selection, persistent local preference and bilingual account dialogs pass 8 Flutter tests. Next finish game strings, board direction and responsive tabs.
+Language selection, persistent local preference and bilingual account dialogs pass 8 Flutter tests. Game, history and replay text translated. Both board orientations pass in both languages with 9 tests total. Next add responsive tabs.
 
 ## What works locally
 

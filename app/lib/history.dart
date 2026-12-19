@@ -1,3 +1,5 @@
+import 'strings.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'config.dart';
@@ -44,21 +46,21 @@ class _HistoryPageState extends State<HistoryPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('My games')),
+    appBar: AppBar(title: Text(context.tr('My games'))),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: ListView(
           padding: const EdgeInsets.all(18),
           children: [
-            const Text(
-              'Ratings',
+            Text(
+              context.tr('Ratings'),
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
             DataTable(
               columns: [
                 for (final t in ['Speed', 'Players', 'Sigma'])
-                  DataColumn(label: Text(t)),
+                  DataColumn(label: Text(context.tr(t))),
               ],
               columnSpacing: 18,
               horizontalMargin: 8,
@@ -66,7 +68,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 for (final k in ['Rapid', 'Blitz', 'Bullet'])
                   DataRow(
                     cells: [
-                      DataCell(Text(k)),
+                      DataCell(Text(context.tr(k))),
                       DataCell(Text('${widget.ratings[k] ?? '—'}')),
                       DataCell(Text('${widget.ratings['${k}_AI'] ?? '—'}')),
                     ],
@@ -74,22 +76,23 @@ class _HistoryPageState extends State<HistoryPage> {
               ],
             ),
             const SizedBox(height: 22),
-            const Text(
-              'Game history',
+            Text(
+              context.tr('Game history'),
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
             if (!busy && games.isEmpty && error.isEmpty)
-              const Text('Finished games will appear here.'),
+              Text(context.tr('Finished games will appear here.')),
             for (final game in games)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(game['opponent']),
                 subtitle: Text(
-                  "${game['category']} · ${game['color']} · ${game['end_reason']}${game['rating_after'] == null ? '' : '\n${game['rating_before']} → ${game['rating_after']}'}",
+                  "${context.tr(game['category'])} · ${context.tr(game['color'] == 'white' ? 'White' : 'Black')} · ${context.outcome(game['end_reason'])}${game['rating_after'] == null ? '' : '\n${game['rating_before']} → ${game['rating_after']}'}",
                 ),
                 isThreeLine: game['rating_after'] != null,
                 trailing: Text(
                   game['result'],
+                  textDirection: TextDirection.ltr,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 onTap: () => Navigator.push(
@@ -103,11 +106,11 @@ class _HistoryPageState extends State<HistoryPage> {
                 ),
               ),
             if (busy) const LinearProgressIndicator(),
-            if (error.isNotEmpty) Text(error),
+            if (error.isNotEmpty) Text(context.notice(error)),
             if (!busy && (next != null || error.isNotEmpty))
               TextButton(
                 onPressed: load,
-                child: Text(error.isEmpty ? 'More games' : 'Retry'),
+                child: Text(context.tr(error.isEmpty ? 'More games' : 'Retry')),
               ),
           ],
         ),
@@ -129,11 +132,12 @@ class _ReplayPageState extends State<ReplayPage> {
   int step = 0;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Review moves')),
+    appBar: AppBar(title: Text(context.tr('Review moves'))),
     body: FutureBuilder<Map<String, dynamic>>(
       future: data,
       builder: (context, snap) {
-        if (snap.hasError) return Center(child: Text(snap.error.toString()));
+        if (snap.hasError)
+          return Center(child: Text(context.notice(snap.error.toString())));
         if (!snap.hasData)
           return const Center(child: CircularProgressIndicator());
         final rows = snap.data!['items'] as List;
@@ -153,6 +157,7 @@ class _ReplayPageState extends State<ReplayPage> {
                     lastMove: uci ?? '',
                   ),
                   Row(
+                    textDirection: TextDirection.ltr,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       IconButton(
@@ -160,12 +165,12 @@ class _ReplayPageState extends State<ReplayPage> {
                             ? () => setState(() => step--)
                             : null,
                         onLongPress: () => setState(() => step = 0),
-                        tooltip: 'Previous · hold for start',
+                        tooltip: context.tr('Previous · hold for start'),
                         icon: const Icon(Icons.chevron_left),
                       ),
                       Text(
                         uci == null
-                            ? 'Starting position'
+                            ? context.tr('Starting position')
                             : '${uci.substring(0, 2)} ${uci.substring(2)}  ·  ${item['san']}',
                       ),
                       IconButton(
@@ -173,12 +178,15 @@ class _ReplayPageState extends State<ReplayPage> {
                             ? () => setState(() => step++)
                             : null,
                         onLongPress: () => setState(() => step = rows.length),
-                        tooltip: 'Next · hold for last',
+                        tooltip: context.tr('Next · hold for last'),
                         icon: const Icon(Icons.chevron_right),
                       ),
                     ],
                   ),
-                  Text('$step / ${rows.length}'),
+                  Text(
+                    '$step / ${rows.length}',
+                    textDirection: TextDirection.ltr,
+                  ),
                 ],
               ),
             ),

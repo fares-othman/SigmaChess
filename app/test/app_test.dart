@@ -1,3 +1,5 @@
+import 'package:chess_studio/move_history.dart';
+import 'package:chess_studio/strings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:chess_studio/main.dart' as app;
 import 'package:chess_studio/clock.dart';
@@ -61,28 +63,57 @@ void main() {
   testWidgets('Board reports algebraic squares for either orientation', (
     tester,
   ) async {
-    for (final flip in [false, true]) {
-      String? picked;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Center(
-            child: SizedBox.square(
-              dimension: 320,
-              child: ChessBoard(
-                fen: startFen,
-                flipped: flip,
-                onSquare: (s) => picked = s,
+    for (final language in ['ar', 'en']) {
+      for (final flip in [false, true]) {
+        String? picked;
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: Locale(language),
+            supportedLocales: const [Locale('en'), Locale('ar')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: Center(
+              child: SizedBox.square(
+                dimension: 320,
+                child: ChessBoard(
+                  fen: startFen,
+                  flipped: flip,
+                  onSquare: (s) => picked = s,
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tapAt(
-        tester.getTopLeft(find.byType(ChessBoard)) + const Offset(20, 20),
-      );
-      expect(picked, flip ? 'h1' : 'a8');
+        );
+        await tester.pumpAndSettle();
+        await tester.tapAt(
+          tester.getTopLeft(find.byType(ChessBoard)) + const Offset(20, 20),
+        );
+        expect(picked, flip ? 'h1' : 'a8');
+      }
     }
+  });
+  testWidgets('Arabic notation and safe API notices', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        supportedLocales: [Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: Scaffold(body: MoveHistory(moves: ['e7e8q', 'a2a1n'])),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final c = tester.element(find.byType(MoveHistory));
+    expect(c.arabic, isTrue);
+    expect(c.notice('Exception: Illegal move.'), 'نقلة غير قانونية.');
+    expect(
+      c.notice('Exception: https://private.invalid'),
+      'تعذّر إتمام الطلب. حاول مجددًا.',
+    );
+    expect(c.outcome('checkmate'), 'كش مات');
+    expect(find.text('e7 e8 · وزير'), findsOneWidget);
+    expect(find.text('a2 a1 · حصان'), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('الأبيض')).dx,
+      lessThan(tester.getCenter(find.text('الأسود')).dx),
+    );
   });
   test('Clock keeps fractional increments and clamps expired time', () {
     expect(formatClock(120000), '02:00');

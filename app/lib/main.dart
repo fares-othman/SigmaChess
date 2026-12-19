@@ -321,18 +321,20 @@ class _StudioState extends State<Studio> {
       move = await showDialog<String>(
         context: context,
         builder: (c) => SimpleDialog(
-          title: const Text('Promote pawn'),
+          title: Text(context.tr('Promote pawn')),
           children: [
             for (final m in candidates)
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(c, m),
                 child: Text(
-                  {
-                    'q': 'Queen',
-                    'r': 'Rook',
-                    'b': 'Bishop',
-                    'n': 'Knight',
-                  }[m[4]]!,
+                  context.tr(
+                    {
+                      'q': 'Queen',
+                      'r': 'Rook',
+                      'b': 'Bishop',
+                      'n': 'Knight',
+                    }[m[4]]!,
+                  ),
                 ),
               ),
           ],
@@ -362,7 +364,7 @@ class _StudioState extends State<Studio> {
       final outcome = await showDialog<String>(
         context: context,
         builder: (c) => SimpleDialog(
-          title: const Text('End shared game'),
+          title: Text(context.tr('End shared game')),
           children: [
             for (final entry in {
               'white-resigns': 'White resigns',
@@ -371,11 +373,11 @@ class _StudioState extends State<Studio> {
             }.entries)
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(c, entry.key),
-                child: Text(entry.value),
+                child: Text(context.tr(entry.value)),
               ),
             SimpleDialogOption(
               onPressed: () => Navigator.pop(c),
-              child: const Text('Keep playing'),
+              child: Text(context.tr('Keep playing')),
             ),
           ],
         ),
@@ -388,16 +390,18 @@ class _StudioState extends State<Studio> {
       context: context,
       builder: (c) => AlertDialog(
         title: Text(
-          waiting ? 'Cancel search or invitation?' : 'Resign this game?',
+          context.tr(
+            waiting ? 'Cancel search or invitation?' : 'Resign this game?',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Keep playing'),
+            child: Text(context.tr('Keep playing')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Confirm'),
+            child: Text(context.tr('Confirm')),
           ),
         ],
       ),
@@ -438,7 +442,7 @@ class _StudioState extends State<Studio> {
           ),
         ),
         Text(
-          dark ? 'Black' : 'White',
+          context.tr(dark ? 'Black' : 'White'),
           style: const TextStyle(color: Color(0xff516c61)),
         ),
         if (game?['whiteMs'] != null) PlayerClock(snapshot: game!, black: dark),
@@ -452,8 +456,8 @@ class _StudioState extends State<Studio> {
             ? studyMoves.take(step).toList()
             : List<String>.from(g['moves']);
     final flipped = g != null && g['myWhite'] == false;
-    final white = g?['white'] as String? ?? 'White pieces',
-        black = g?['black'] as String? ?? 'Black pieces';
+    final white = g?['white'] as String? ?? context.tr('White pieces'),
+        black = g?['black'] as String? ?? context.tr('Black pieces');
     final targets = selected.isEmpty
         ? <String>{}
         : List<String>.from(g?['legal'] ?? [])
@@ -476,16 +480,17 @@ class _StudioState extends State<Studio> {
         player(flipped ? black : white, flipped),
         if (g == null)
           Row(
+            textDirection: TextDirection.ltr,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Flexible(child: Text('Ruy López · Opening preview')),
+              Flexible(child: Text(context.tr('Ruy López · Opening preview'))),
               IconButton(
-                tooltip: 'Previous move',
+                tooltip: context.tr('Previous move'),
                 onPressed: step == 0 ? null : () => setState(() => step--),
                 icon: const Icon(Icons.chevron_left),
               ),
               IconButton(
-                tooltip: 'Next move',
+                tooltip: context.tr('Next move'),
                 onPressed: step == 5 ? null : () => setState(() => step++),
                 icon: const Icon(Icons.chevron_right),
               ),
@@ -517,8 +522,8 @@ class _StudioState extends State<Studio> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'New game',
+        Text(
+          context.tr('New game'),
           style: TextStyle(fontSize: 29, fontFamily: 'serif', color: pine),
         ),
         const SizedBox(height: 18),
@@ -542,9 +547,9 @@ class _StudioState extends State<Studio> {
                 textColor: mode == key ? Colors.white : pine,
                 iconColor: mode == key ? cream : pine,
                 leading: Icon(icons[key]),
-                title: Text(labels[key]!),
+                title: Text(context.tr(labels[key]!)),
                 subtitle: Text(
-                  details[key]!,
+                  context.tr(details[key]!),
                   style: TextStyle(color: mode == key ? cream : Colors.black54),
                 ),
                 trailing: Icon(
@@ -565,11 +570,12 @@ class _StudioState extends State<Studio> {
                 DropdownMenuItem(
                   value: item,
                   child: Text(
-                    '${item.startsWith('1')
+                    '${context.tr(item.startsWith('1')
                         ? 'Rapid'
                         : item.startsWith('2')
                         ? 'Bullet'
-                        : 'Blitz'}  ·  $item',
+                        : 'Blitz')}  ·  $item',
+                    textDirection: TextDirection.ltr,
                   ),
                 ),
             ],
@@ -580,18 +586,18 @@ class _StudioState extends State<Studio> {
         if (connected && controls.isEmpty)
           TextButton(
             onPressed: loadControls,
-            child: const Text('Reload clocks'),
+            child: Text(context.tr('Reload clocks')),
           ),
         if (mode == 'local')
           TextField(
             controller: guest,
             maxLength: 60,
-            decoration: const InputDecoration(labelText: 'Black player'),
+            decoration: InputDecoration(labelText: context.tr('Black player')),
           )
         else
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Rated'),
+            title: Text(context.tr('Rated')),
             value: rated,
             onChanged: (v) => setState(() => rated = v),
           ),
@@ -599,22 +605,25 @@ class _StudioState extends State<Studio> {
         FilledButton(
           onPressed: working ? null : () => start(),
           child: Text(
-            {
-              'ai': 'Play Sigma',
-              'local': 'Start shared game',
-              'friend': 'Create invitation',
-              'random': 'Find opponent',
-            }[mode]!,
+            context.tr(
+              {
+                'ai': 'Play Sigma',
+                'local': 'Start shared game',
+                'friend': 'Create invitation',
+                'random': 'Find opponent',
+              }[mode]!,
+            ),
           ),
         ),
         if (mode == 'friend') ...[
           const SizedBox(height: 12),
           TextField(
             controller: code,
+            textDirection: TextDirection.ltr,
             decoration: InputDecoration(
-              labelText: 'Invitation code',
+              labelText: context.tr('Invitation code'),
               suffixIcon: IconButton(
-                tooltip: 'Join game',
+                tooltip: context.tr('Join game'),
                 onPressed: working ? null : () => start(join: true),
                 icon: const Icon(Icons.arrow_forward),
               ),
@@ -642,11 +651,13 @@ class _StudioState extends State<Studio> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          waiting
-              ? 'Waiting for opponent'
-              : ended
-              ? 'Game complete'
-              : 'Match details',
+          context.tr(
+            waiting
+                ? 'Waiting for opponent'
+                : ended
+                ? 'Game complete'
+                : 'Match details',
+          ),
           style: const TextStyle(
             fontSize: 28,
             fontFamily: 'serif',
@@ -655,24 +666,29 @@ class _StudioState extends State<Studio> {
         ),
         const SizedBox(height: 12),
         Text(
-          waiting
-              ? (g['code'] == null
-                    ? 'Looking for another player…'
-                    : 'Share this invitation code')
-              : ended
-              ? (g['result'] ?? 'Cancelled')
-              : ((g['fen'] as String).split(' ')[1] == 'w'
-                    ? 'White to move'
-                    : 'Black to move'),
+          context.tr(
+            waiting
+                ? (g['code'] == null
+                      ? 'Looking for another player…'
+                      : 'Share this invitation code')
+                : ended
+                ? (g['result'] ?? 'Cancelled')
+                : ((g['fen'] as String).split(' ')[1] == 'w'
+                      ? 'White to move'
+                      : 'Black to move'),
+          ),
         ),
-        Text("${g['timeControl']}   ·   ${g['rated'] ? 'Rated' : 'Unrated'}"),
-        if (g['reason'] != null) Text(g['reason'] as String),
+        Text(
+          "${g['timeControl']}   ·   ${context.tr(g['rated'] ? 'Rated' : 'Unrated')}",
+          textDirection: TextDirection.ltr,
+        ),
+        if (g['reason'] != null) Text(context.outcome(g['reason'])),
         if (g['code'] != null)
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: SelectableText(g['code']),
             trailing: IconButton(
-              tooltip: 'Copy code',
+              tooltip: context.tr('Copy code'),
               onPressed: () =>
                   Clipboard.setData(ClipboardData(text: g['code'])),
               icon: const Icon(Icons.copy),
@@ -686,32 +702,32 @@ class _StudioState extends State<Studio> {
                 builder: (_) => ReplayPage(id: g['id'], flipped: !g['myWhite']),
               ),
             ),
-            child: const Text('Review moves'),
+            child: Text(context.tr('Review moves')),
           ),
         if (!ended && !waiting) ...[
           if (g['canClaim'] == true)
             OutlinedButton(
               onPressed: working ? null : () => draw('claim'),
-              child: const Text('Claim draw'),
+              child: Text(context.tr('Claim draw')),
             ),
           if (['friend', 'random'].contains(g['mode']))
             if (g['drawBy'] == null)
               OutlinedButton(
                 onPressed: working ? null : () => draw('offer'),
-                child: const Text('Offer draw'),
+                child: Text(context.tr('Offer draw')),
               )
             else if (g['drawBy'] == (g['myWhite'] ? 'white' : 'black'))
-              const Text('Draw offered')
+              Text(context.tr('Draw offered'))
             else
               Wrap(
                 children: [
                   TextButton(
                     onPressed: working ? null : () => draw('accept'),
-                    child: const Text('Accept draw'),
+                    child: Text(context.tr('Accept draw')),
                   ),
                   TextButton(
                     onPressed: working ? null : () => draw('decline'),
-                    child: const Text('Decline'),
+                    child: Text(context.tr('Decline')),
                   ),
                 ],
               ),
@@ -724,17 +740,19 @@ class _StudioState extends State<Studio> {
               setState(() => game = null);
               await loadProfile();
             },
-            child: const Text('Back to play'),
+            child: Text(context.tr('Back to play')),
           )
         else
           OutlinedButton(
             onPressed: working ? null : leave,
             child: Text(
-              waiting
-                  ? 'Cancel'
-                  : g['mode'] == 'local'
-                  ? 'End game'
-                  : 'Resign',
+              context.tr(
+                waiting
+                    ? 'Cancel'
+                    : g['mode'] == 'local'
+                    ? 'End game'
+                    : 'Resign',
+              ),
             ),
           ),
       ],
@@ -780,7 +798,7 @@ class _StudioState extends State<Studio> {
                     ),
                   if (uid != null && game == null)
                     IconButton(
-                      tooltip: 'Ratings and history',
+                      tooltip: context.tr('Ratings and history'),
                       color: cream,
                       icon: const Icon(Icons.history),
                       onPressed: () => Navigator.push(
@@ -827,7 +845,9 @@ class _StudioState extends State<Studio> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              game == null ? 'Play chess' : 'Game room',
+                              game == null
+                                  ? context.tr('Play chess')
+                                  : context.tr('Game room'),
                               style: TextStyle(
                                 fontFamily: 'serif',
                                 fontSize: wide ? 48 : 38,
