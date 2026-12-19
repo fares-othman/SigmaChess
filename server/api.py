@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import secrets
+from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Literal
 from uuid import UUID, uuid4
@@ -26,7 +27,16 @@ from .google_login import configure
 from .social import blocked, lock_lobby, player, relationship, router as social_router
 from .rules import CONTROLS, apply_move, material
 
-app = FastAPI(title="Sigma Chess")
+from .upgrade import upgrade
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await run_in_threadpool(upgrade)
+    yield
+
+
+app = FastAPI(title="Sigma Chess", lifespan=lifespan)
 app.include_router(router)
 app.include_router(social_router)
 app.add_middleware(
