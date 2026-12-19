@@ -63,3 +63,5 @@ This development branch has no production deployment. Google sign-in and product
 Run `python -m server.deadlines` in another process with the same MySQL configuration to settle games even when both players are offline. The server also checks deadlines when a player connects or submits a command.
 
 For deterministic search comparisons and timing reports, see [Search comparison](docs/search.md).
+
+See [GM data preparation](docs/training.md) for the source, license, checksums and split procedure.
