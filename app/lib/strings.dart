@@ -39,6 +39,22 @@ const translations = <String, String>{
       'اختر صورة JPEG أو PNG بحد أقصى ٢ ميجابايت و١٦ مليون بكسل.',
   'Your account details were successfully updated.':
       'تم تحديث بيانات حسابك بنجاح.',
+  'Change password': 'تغيير كلمة المرور',
+  'Verify your email': 'تأكيد بريدك الإلكتروني',
+  'Verify code': 'تأكيد الرمز',
+  'Email verified': 'تم تأكيد البريد الإلكتروني',
+  'New password': 'كلمة المرور الجديدة',
+  'Confirm new password': 'تأكيد كلمة المرور الجديدة',
+  'Save new password': 'حفظ كلمة المرور الجديدة',
+  'Use 10 to 128 characters.': 'استخدم من ١٠ إلى ١٢٨ حرفًا.',
+  'Passwords do not match.': 'كلمتا المرور غير متطابقتين.',
+  'Hide password': 'إخفاء كلمة المرور',
+  'Show password': 'عرض كلمة المرور',
+  'Use the last code or resend after one minute.':
+      'استخدم آخر رمز أو أعد الإرسال بعد دقيقة.',
+  'Verify your email again.': 'أعد إرسال الرمز لتأكيد بريدك من جديد.',
+  'Changing your password signs you out on all devices.':
+      'سيتم تسجيل خروجك من كل الأجهزة بعد تغيير كلمة المرور.',
   'Guest': 'ضيف',
   'Could not load moves. Try again.': 'تعذّر تحميل النقلات. حاول مجددًا.',
   'Return to live game': 'العودة للمباراة المباشرة',

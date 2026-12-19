@@ -13,7 +13,7 @@ S11,27/12/2026,تسجيل البريد واسم المستخدم ومنع الت
 S12,28/12/2026,تسجيل Google وربط حساب موثّق وكلمة مرور سيجما,حساب جديد موثّق يعود بعد إعادة التشغيل ويرفض الرمز المستهلك,partial,Mocked Google provider. Live external flow pending
 S13,29/12/2026,رمز من ست خانات وإعادة الإرسال وانتهاء الصلاحية,حساب جديد موثّق يعود بعد إعادة التشغيل ويرفض الرمز المستهلك,done,"Expiry, resend, replay and attempt limit tested using mail capture"
 S14,30/12/2026,دخول بالاسم أو البريد وتجديد الجلسة والخروج,حساب جديد موثّق يعود بعد إعادة التشغيل ويرفض الرمز المستهلك,partial,Login and logout work. Persistent restoration and refresh pending
-S15,31/12/2026,استعادة كلمة المرور وإكمال الاسم والميلاد والدولة والصورة,حساب جديد موثّق يعود بعد إعادة التشغيل ويرفض الرمز المستهلك,partial,"Password reset and names, birth date and country supported. Photo pending"
+S15,31/12/2026,استعادة كلمة المرور وإكمال الاسم والميلاد والدولة والصورة,حساب جديد موثّق يعود بعد إعادة التشغيل ويرفض الرمز المستهلك,partial,"Password reset and names, birth date and country supported. Photo supported in Menu. Optional signup photo pending"
 S16,03/01/2027,التنقل السفلي للموبايل والعلوي للكمبيوتر,نفس الإعدادات تظهر في الطلب على المنصتين ولا يتكرر الطلب,done,Responsive navigation and single match request tested on phone and desktop
 S17,04/01/2027,العربية والإنجليزية واتجاه النص ورسائل الخطأ,نفس الإعدادات تظهر في الطلب على المنصتين ولا يتكرر الطلب,done,Arabic and English with language persistence and RTL-safe play and replay
 S18,05/01/2027,اختيار عشوائي أو صديق أو سيجما أو جهاز مشترك,نفس الإعدادات تظهر في الطلب على المنصتين ولا يتكرر الطلب,done,Four modes in app/lib/main.dart
@@ -47,7 +47,7 @@ S45,11/02/2027,تحميل مباراة قديمة ومراجعتها باللو�
 S46,14/02/2027,دردشة الأصدقاء الدائمة وحالات القراءة,تظل رسائل الصديق بعد الدخول وتختفي دردشة المباراة بعد النهاية,done,MySQL friend threads and read receipts tested in both locales
 S47,15/02/2027,دردشة المباراة المؤقتة وقيود الحظر,تظل رسائل الصديق بعد الدخول وتختفي دردشة المباراة بعد النهاية,done,MySQL 004 game chat with atomic cleanup and blocking tested
 S48,16/02/2027,صندوق النظام والإشعارات,تظل رسائل الصديق بعد الدخول وتختفي دردشة المباراة بعد النهاية,done,Private inbox with account notices and read status in Arabic and English
-S49,17/02/2027,تعديل الحساب والصورة وتغيير كلمة المرور برمز,تظل رسائل الصديق بعد الدخول وتختفي دردشة المباراة بعد النهاية,partial,Account details and profile photo implemented. Signed-in password flow pending
+S49,17/02/2027,تعديل الحساب والصورة وتغيير كلمة المرور برمز,تظل رسائل الصديق بعد الدخول وتختفي دردشة المباراة بعد النهاية,done,Profile photo and details plus session-bound email code password change
 S50,18/02/2027,صفحات قريبًا للألغاز والثيم والاشتراك والرجوع للعب,تظل رسائل الصديق بعد الدخول وتختفي دردشة المباراة بعد النهاية,done,Three coming-soon pages and return paths tested in both languages
 S51,21/02/2027,مراجعة مصدر بيانات التدريب وترخيص مباريات الأساتذة,تتساوى النتيجة والنقلة عند نفس العمق وتظهر النتائج الجزئية صراحة,planned,
 S52,22/02/2027,تقسيم التدريب والتحقق والاختبار حسب المباراة وتثبيت البذور,تتساوى النتيجة والنقلة عند نفس العمق وتظهر النتائج الجزئية صراحة,planned,

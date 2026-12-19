@@ -61,3 +61,11 @@ GET /v1/me includes unreadNotifications. GET /v1/notifications returns items, mo
 ### Account details (S49)
 
 GET /v1/account returns the signed-in player's username, email, firstName, lastName, birthDate, country and photo. POST /v1/account accepts the four editable text/date fields plus optional base64 photo. Omitting photo keeps it, null removes it. The date uses YYYY-MM-DD. Identity fields and unknown keys are rejected. A changed row creates one account notice. The player history response includes a public thumbnail in photo, subject to the existing block rules. Email and birthday remain private.
+
+### Signed-in password change (S49)
+
+Use the signed-in session for all POSTs under /v1/account/password. The account row is locked and session validity rechecked before each operation.
+
+- /send uses the registered address only and returns a masked email and sent flag. Reuse the previous code during the 60-second cooldown. A new code invalidates the previous code and any pending change grant.
+- /verify accepts a six-digit code, valid for ten minutes and at most five failed attempts. It consumes the code and returns a five-minute grant bound to the verifying session. Keep the grant in memory only.
+- /change accepts the grant and a password of 10–128 characters. Success invalidates outstanding recovery codes, grants and all account sessions, records an account notice and requires sign-in. The same invalidation applies to signed-out password recovery.
