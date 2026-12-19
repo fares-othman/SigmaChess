@@ -253,6 +253,7 @@ CREATE TABLE notifications (
   user_id BIGINT NOT NULL,
   title VARCHAR(255) NOT NULL,
   body TEXT NOT NULL,
+  created_at DATETIME(3) NULL,
   read_at DATETIME(3),
   FOREIGN KEY (user_id) REFERENCES users(user_id),
   PRIMARY KEY(notification_id)

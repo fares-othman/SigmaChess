@@ -1,5 +1,6 @@
 import 'social.dart';
 import 'chat.dart';
+import 'inbox.dart';
 import 'live_review.dart';
 import 'review_bar.dart';
 import 'navigation.dart';
@@ -149,6 +150,7 @@ class _StudioState extends State<Studio> {
 
   Section section = Section.play;
   bool setup = false;
+  int unreadNotifications = 0;
   String? upcoming;
   void navigate(Section next) {
     if (working || game != null) return;
@@ -229,6 +231,7 @@ class _StudioState extends State<Studio> {
     epoch++;
     setState(() {
       uid = null;
+      unreadNotifications = 0;
       working = false;
       game = null;
       selected = '';
@@ -255,6 +258,7 @@ class _StudioState extends State<Studio> {
       if (mounted && epoch == stamp)
         setState(() {
           name = profile['name'];
+          unreadNotifications = profile['unreadNotifications'] ?? 0;
           rating = profile['rating'];
           ratings = profile['ratings'];
           game = profile['game'];
@@ -886,7 +890,8 @@ class _StudioState extends State<Studio> {
 
   Widget sectionPage() {
     final tr = context.tr;
-    if (section == Section.puzzles || upcoming != null) {
+    final messages = upcoming == 'Messages' && uid != null;
+    if (section == Section.puzzles || (upcoming != null && !messages)) {
       return Soon(
         upcoming ?? section.label,
         upcoming == null
@@ -923,9 +928,19 @@ class _StudioState extends State<Studio> {
         ],
       );
     }
-    return Column(
+    final menu = Column(
       children: [
         if (uid != null) ...[
+          ListTile(
+            leading: const Icon(Icons.mail_outline),
+            title: Text(tr('Messages')),
+            selected: messages,
+            selectedTileColor: cream,
+            trailing: unreadNotifications > 0
+                ? Text('$unreadNotifications')
+                : null,
+            onTap: () => setState(() => upcoming = 'Messages'),
+          ),
           ListTile(
             leading: const Icon(Icons.person_outline),
             title: Text(name),
@@ -958,6 +973,23 @@ class _StudioState extends State<Studio> {
           title: Text(tr(uid == null ? 'Sign in' : 'Sign out')),
           onTap: uid == null ? account : signOut,
         ),
+      ],
+    );
+    if (!messages) return menu;
+    final inbox = SystemInbox(
+      key: ValueKey(uid),
+      onBack: () => navigate(Section.menu),
+      onCount: (count) => setState(() => unreadNotifications = count),
+    );
+    if (MediaQuery.sizeOf(context).width < 900 ||
+        MediaQuery.textScalerOf(context).scale(14) > 18)
+      return inbox;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(width: 270, child: menu),
+        const SizedBox(width: 28),
+        Expanded(child: inbox),
       ],
     );
   }
@@ -1116,7 +1148,10 @@ class _StudioState extends State<Studio> {
                   child: Center(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxWidth: wide && (match || home) ? 1080 : 580,
+                        maxWidth:
+                            wide && (match || home || upcoming == 'Messages')
+                            ? 1080
+                            : 580,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,

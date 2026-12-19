@@ -188,6 +188,14 @@ def resend(req: Resend):
     return {"accepted": True}
 
 
+def account_notice(c, uid, title, body):
+    c.execute(
+        """INSERT INTO notifications(user_id,title,body,created_at)
+                 VALUES(%s,%s,%s,NOW(3))""",
+        (uid, title, body),
+    )
+
+
 def redeem(req, purpose):
     with db() as c:
         u = one(
@@ -215,6 +223,12 @@ def redeem(req, purpose):
                     c.execute(
                         "UPDATE users SET verified_at=NOW(3) WHERE user_id=%s", (uid,)
                     )
+                    account_notice(
+                        c,
+                        uid,
+                        "Welcome to Sigma Chess",
+                        "Your account is ready. Play your first game or find a friend.",
+                    )
                     return new_session(c, uid)
                 c.execute(
                     """UPDATE users SET password_hash=%s,login_failures=0,locked_until=NULL
@@ -225,6 +239,7 @@ def redeem(req, purpose):
                     "UPDATE sessions SET revoked_at=NOW(3) WHERE user_id=%s AND revoked_at IS NULL",
                     (uid,),
                 )
+                account_notice(c, uid, "Account update", "Your password was changed.")
                 return {"changed": True}
             if row:
                 c.execute(

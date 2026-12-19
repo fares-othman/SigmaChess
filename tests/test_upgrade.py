@@ -36,6 +36,7 @@ class UpgradeTest(unittest.TestCase):
                 "users": "username VARCHAR(32),user_id BIGINT",
                 "games": "game_id CHAR(36),state VARCHAR(16)",
                 "game_seats": "game_id CHAR(36),user_id BIGINT,UNIQUE(game_id,user_id)",
+                "notifications": "notification_id BIGINT,user_id BIGINT,title VARCHAR(255),body TEXT,read_at DATETIME(3)",
                 "match_queue": "user_id BIGINT",
                 "challenges": "challenge_id BIGINT,sender_id BIGINT,recipient_id BIGINT,time_control_id BIGINT,status VARCHAR(20),game_id CHAR(36)",
             }.items():
@@ -44,9 +45,15 @@ class UpgradeTest(unittest.TestCase):
 
     def test_boot_preserves_rows_and_repeat_needs_no_ddl(self):
         self.legacy()
+        with db() as c:
+            c.execute("INSERT INTO notifications VALUES(1,2,'Old','Saved',NULL)")
         with TestClient(app) as client:
             self.assertEqual(client.get("/v1/time-controls").status_code, 200)
         with db() as c:
+            self.assertEqual(
+                one(c, "SELECT body,created_at FROM notifications"),
+                {"body": "Saved", "created_at": None},
+            )
             row = one(
                 c,
                 "SELECT challenge_id,rated,expires_at<=NOW(3) AS expired FROM challenges",
@@ -78,6 +85,7 @@ class UpgradeTest(unittest.TestCase):
                     "002_google_handoff.sql",
                     "003_direct_challenges.sql",
                     "004_game_chat.sql",
+                    "005_notification_time.sql",
                 ],
             ],
         )

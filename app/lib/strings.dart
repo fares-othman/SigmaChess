@@ -19,6 +19,16 @@ extension StudioStrings on BuildContext {
 }
 
 const translations = <String, String>{
+  'Messages': 'الرسائل',
+  'Mark as read': 'تحديد كمقروءة',
+  'Refresh': 'تحديث',
+  'No messages yet.': 'لا توجد رسائل حتى الآن.',
+  'Message unavailable.': 'الرسالة غير متاحة.',
+  'Welcome to Sigma Chess': 'مرحبًا بك في سيجما تشيس',
+  'Your account is ready. Play your first game or find a friend.':
+      'حسابك جاهز. العب أول مباراة أو ابحث عن صديق.',
+  'Account update': 'تحديث الحساب',
+  'Your password was changed.': 'تم تغيير كلمة مرورك.',
   'Guest': 'ضيف',
   'Could not load moves. Try again.': 'تعذّر تحميل النقلات. حاول مجددًا.',
   'Return to live game': 'العودة للمباراة المباشرة',

@@ -53,3 +53,7 @@ Authenticated current friends only. Removing a friendship or blocking a player r
 ### Temporary match messages (S47)
 
 GET /v1/games/{gid}/chat uses the same before/after paging as friend conversations. POST accepts a body with the same limits. Only seated accounts in active random and friend matches can use this thread. There are no receipts. Nonparticipants receive 404, blocked pairs and nonhuman modes receive 403, and a finished match returns 410. A timeout discovered by a chat request commits the game result and purges the thread before returning 410.
+
+### System inbox (S48)
+
+GET /v1/me includes unreadNotifications. GET /v1/notifications returns items, more and unread for the current account. The optional before cursor is a positive, exclusive notification ID. Pages contain the newest 20 entries first. Legacy entries may have null created_at. POST /v1/notifications/{id}/read is idempotent and returns the remaining unread count. Another user's ID returns 404. Account notices do not contain chat messages.

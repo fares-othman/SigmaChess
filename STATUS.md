@@ -1,6 +1,6 @@
 # Sigma Chess • 19 December 2026
 
-S46 merged in [PR 6](https://github.com/fares-othman/SigmaChess/pull/6). S47 adds separate temporary chat for human opponents. Passed 44 Python tests on MySQL 8.4.13, live Dart transport, 25-table restore and 33 Flutter tests. Next S48 system inbox. See [design audit](docs/design-audit-ar.md).
+S47 merged in [PR 7](https://github.com/fares-othman/SigmaChess/pull/7). S48 adds a system inbox with verification and password reset messages. Passed 45 backend tests on MySQL 8.4.13, live Dart transport, 25-table restore and 35 Flutter tests. Next S49 account settings and profile update notices. See [design audit](docs/design-audit-ar.md).
 
 ## Branch checkpoint
 
@@ -39,10 +39,10 @@ See docs/mysql.md, docs/protocol.md and .github/workflows/sigma.yml for reproduc
 
 1. Run real SMTP and Google flows on HTTPS staging. Add durable session restoration on supported platforms, token rotation, avatar upload and route-level abuse protection. The current client stores its token only in memory and can recover an active match after signing back in.
 2. Complete screen-by-screen mobile and desktop acceptance. The tested layouts are 320×640, 360×800, 900×700 and 1440×900 widget surfaces. Native builds and physical devices are unverified.
-3. Add notifications and a moderation workflow for submitted reports. Verify invitation delivery with two physical devices.
+3. Add a moderation workflow for submitted reports. Verify invitation delivery with two physical devices.
 4. Benchmark matching and live subscriptions before scaling. They use a serialized queue and MySQL version polling. The event log has no separate delivery worker. The starter engine runs inside the move transaction. Complete independent models, hybrid inference, review jobs and developer diagnostics before release.
 5. Confirm the provisional rating policy (K=24 and fixed AI baseline 1000), host, domain, physical restore drill and deployment approvals. No deployment, public release or automatic scheduler has been created.
 
 ## Resume
 
-Check the remote branch SHA and uncommitted changes first. Resume with S12–S15 for identity and session persistence, or S48 for system notifications. Run dart analyze and flutter test from app/ after flutter pub get. Use python prepare_flutter.py --sync only with an existing generated client/. The original schedule is an estimate. docs/sessions.csv records finished and partial work out of order. Preserve sources/ and avoid force pushes. Log evidence before advancing an item to done.
+Check the remote branch SHA and uncommitted changes first. Resume with S12–S15 for identity and session persistence, or S49 for account settings. Run dart analyze and flutter test from app/ after flutter pub get. Use python prepare_flutter.py --sync only with an existing generated client/. The original schedule is an estimate. docs/sessions.csv records finished and partial work out of order. Preserve sources/ and avoid force pushes. Log evidence before advancing an item to done.
