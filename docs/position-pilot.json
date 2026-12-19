@@ -1,0 +1,93 @@
+{
+  "version": "sigma-position-1",
+  "seed": 42,
+  "epochs": [
+    {
+      "epoch": 1,
+      "trainMaeCp": 189.1779929914286,
+      "validationMaeCp": 208.45728343839656
+    },
+    {
+      "epoch": 2,
+      "trainMaeCp": 168.03693183025692,
+      "validationMaeCp": 202.30964766927858
+    },
+    {
+      "epoch": 3,
+      "trainMaeCp": 159.31927660120834,
+      "validationMaeCp": 202.0550183504149
+    },
+    {
+      "epoch": 4,
+      "trainMaeCp": 153.16220629646253,
+      "validationMaeCp": 202.37286841397238
+    },
+    {
+      "epoch": 5,
+      "trainMaeCp": 148.39831281197843,
+      "validationMaeCp": 202.4696708139342
+    },
+    {
+      "epoch": 6,
+      "trainMaeCp": 144.40888723438167,
+      "validationMaeCp": 202.58972436609906
+    },
+    {
+      "epoch": 7,
+      "trainMaeCp": 141.04562674482068,
+      "validationMaeCp": 202.82128742304144
+    },
+    {
+      "epoch": 8,
+      "trainMaeCp": 138.1269549783989,
+      "validationMaeCp": 203.04304917538948
+    },
+    {
+      "epoch": 9,
+      "trainMaeCp": 135.60558284451557,
+      "validationMaeCp": 203.3639990662155
+    },
+    {
+      "epoch": 10,
+      "trainMaeCp": 133.33840287155417,
+      "validationMaeCp": 203.72288282993065
+    },
+    {
+      "epoch": 11,
+      "trainMaeCp": 131.34364704444076,
+      "validationMaeCp": 203.91782192618075
+    }
+  ],
+  "selectedEpoch": 3,
+  "python": "3.12.16",
+  "numpy": "2.5.5",
+  "sklearn": "1.10.0",
+  "sourceSha256": "95bf07c28059194b054d779b883dab33393ee4a37bd645aeeeda3897ae5a4c27",
+  "modelSha256": "31a222aa41ae5bb2db369e4ea134873ffad227ce7a9db202ff39caa102031204",
+  "ann": {
+    "maeCp": 206.69329821465408,
+    "signAccuracy": 0.8340163934426229,
+    "positions": 94,
+    "top1": 0.09574468085106383,
+    "lossCp": 215.80851063829786,
+    "medianUs": 54.02,
+    "p95Us": 81.9985
+  },
+  "svm": {
+    "maeCp": 205.28896759371966,
+    "signAccuracy": 0.870023419203747,
+    "positions": 94,
+    "top1": 0.1702127659574468,
+    "lossCp": 292.25531914893617,
+    "medianUs": 20.561,
+    "p95Us": 26.69975
+  },
+  "svmMarginSignAccuracy": 0.870023419203747,
+  "material": {
+    "maeCp": 251.22373766686013,
+    "signAccuracy": 0.5626463700234192,
+    "positions": 94,
+    "top1": 0.14893617021276595,
+    "lossCp": 272.97872340425533
+  }
+}
