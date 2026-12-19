@@ -8,6 +8,14 @@ http.Client? transport;
 bool get connected => apiUrl.isNotEmpty || transport != null;
 String? accessToken;
 
+class RequestFailure implements Exception {
+  const RequestFailure(this.status, this.message);
+  final int status;
+  final String message;
+  @override
+  String toString() => 'Exception: $message';
+}
+
 Future<Map<String, dynamic>> request(
   String path, {
   Map<String, dynamic>? body,
@@ -34,7 +42,10 @@ Future<Map<String, dynamic>> request(
     if (response.statusCode == 401 && !path.startsWith('/auth/'))
       accessToken = null;
     if (data['detail'] is List) throw Exception('Check the entered values.');
-    throw Exception(data['detail'] ?? data['code'] ?? 'Request failed.');
+    throw RequestFailure(
+      response.statusCode,
+      data['detail'] ?? data['code'] ?? 'Request failed.',
+    );
   }
   return data;
 }

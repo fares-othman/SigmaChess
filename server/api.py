@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from .auth import digest, router, viewer
+from .chat import router as chat_router
 from .contracts import MoveCommand
 from .database import db, one
 from .engine import Engine
@@ -39,6 +40,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Sigma Chess", lifespan=lifespan)
 app.include_router(router)
 app.include_router(social_router)
+app.include_router(chat_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("WEB_ORIGINS", "http://localhost:8080").split(","),

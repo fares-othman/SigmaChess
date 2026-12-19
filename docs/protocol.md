@@ -41,3 +41,11 @@ With opponent, the reply includes profile (username, country, ratings) and recor
 Authenticated GET /v1/social returns friends, incoming, outgoing, blocked, challenges and playing. Use q to search up to twenty other verified usernames excluding existing relationships and blocks. POST /v1/social takes username and action (request, accept, decline, cancel, remove, block, unblock or report). Reports also require a nonempty reason up to 500 characters. Blocking cancels the relationship and pending direct invitations. It excludes future random matches and private code joins in both directions. Existing games keep their normal rules.
 
 POST /v1/challenges takes username, timeControl and rated. The server gives an accepted friend five minutes to answer. The recipient may POST /v1/challenges/{id}/accept or /decline and only the sender may POST /v1/challenges/{id}/cancel. An expired invitation is hidden and cannot be accepted. Acceptance checks both seats are free and creates a single friend game with the sender playing White. The sender can recover it through GET /v1/me.
+
+### Friend conversations (S46)
+
+Authenticated current friends only. Removing a friendship or blocking a player revokes access in both directions. Restoring friendship makes the original history available again.
+
+- GET /v1/messages/{username} returns up to 40 items oldest first, more and seen (latest 40 read outgoing IDs). Use before or after with a positive exclusive message ID. Omit both for the newest page.
+- POST to the same path with body (1–1000 characters, trimmed, nonblank) returns the new id.
+- POST /v1/messages/{username}/read with ids (1–40) only acknowledges incoming messages from that friend. Friends list rows include unread. Active threads poll every three seconds and acknowledge loaded incoming messages.
