@@ -1,6 +1,6 @@
 # Sigma Chess • 19 December 2026
 
-S46 merged in [PR 6](https://github.com/fares-othman/SigmaChess/pull/6). S47 adds separate temporary chat for human opponents. Passed 43 Python tests on MySQL 8.4.13, live Dart transport, 25-table restore and 33 Flutter tests. Next S48 system inbox. See [design audit](docs/design-audit-ar.md).
+S46 merged in [PR 6](https://github.com/fares-othman/SigmaChess/pull/6). S47 adds separate temporary chat for human opponents. Passed 44 Python tests on MySQL 8.4.13, live Dart transport, 25-table restore and 33 Flutter tests. Next S48 system inbox. See [design audit](docs/design-audit-ar.md).
 
 ## Branch checkpoint
 

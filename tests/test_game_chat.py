@@ -129,3 +129,25 @@ class GameChatTest(unittest.TestCase):
         self.assertEqual(leave, 200)
         self.assertIn(send, [200, 410])
         self.assert_erased()
+
+    def test_worker_rollback_then_offline_cleanup(self):
+        from unittest.mock import patch
+        from server.deadlines import settle_due
+
+        self.start()
+        self.post(0, self.path, {"body": "still playing"})
+        with db() as c:
+            c.execute("UPDATE games SET deadline=NOW(3) WHERE game_id=%s", (self.gid,))
+        with patch("server.api.record", side_effect=RuntimeError("event failed")):
+            with self.assertRaisesRegex(RuntimeError, "event failed"):
+                settle_due()
+        with db() as c:
+            row = one(
+                c,
+                """SELECT state,body FROM games JOIN game_messages USING(game_id)
+                   WHERE game_id=%s""",
+                (self.gid,),
+            )
+            self.assertEqual(row, {"state": "playing", "body": "still playing"})
+        self.assertGreaterEqual(settle_due(), 1)
+        self.assert_erased()
