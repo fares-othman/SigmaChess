@@ -1,3 +1,5 @@
+import 'live_review.dart';
+import 'review_bar.dart';
 import 'navigation.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -84,7 +86,23 @@ class Studio extends StatefulWidget {
 }
 
 class _StudioState extends State<Studio> {
-  Map<String, dynamic>? game;
+  final review = LiveReview();
+  Map<String, dynamic>? _game;
+  Map<String, dynamic>? get game => _game;
+  set game(Map<String, dynamic>? value) {
+    review.bind(value?['id']);
+    _game = value;
+  }
+
+  void reviewChanged() {
+    setState(() => selected = '');
+  }
+
+  void seek(int target) {
+    if (working || game == null) return;
+    review.seek(target, List<String>.from(game!['moves']));
+  }
+
   String name = 'Guest', selected = '', mode = 'ai', error = '';
   int rating = 1000, step = 5, epoch = 0;
   bool working = false, polling = false;
@@ -145,6 +163,7 @@ class _StudioState extends State<Studio> {
   @override
   void initState() {
     super.initState();
+    review.addListener(reviewChanged);
     live = LiveGame(receive);
     if (connected) {
       loadControls();
@@ -157,6 +176,7 @@ class _StudioState extends State<Studio> {
   @override
   void dispose() {
     live.close();
+    review.dispose();
     timer?.cancel();
     guest.dispose();
     code.dispose();
@@ -342,7 +362,12 @@ class _StudioState extends State<Studio> {
 
   Future<void> tapSquare(String sq) async {
     final g = game;
-    if (g == null || working || g['state'] != 'playing') return;
+    if (g == null ||
+        working ||
+        review.browsing ||
+        review.loading ||
+        g['state'] != 'playing')
+      return;
     if (g['mode'] != 'local' &&
         (g['fen'] as String).split(' ')[1] != (g['myWhite'] ? 'w' : 'b'))
       return;
@@ -474,7 +499,7 @@ class _StudioState extends State<Studio> {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
-              if (game?['material'] != null)
+              if (!review.browsing && game?['material'] != null)
                 Captures(material: game!['material'], black: dark),
             ],
           ),
@@ -493,6 +518,8 @@ class _StudioState extends State<Studio> {
         moves = g == null
             ? studyMoves.take(step).toList()
             : List<String>.from(g['moves']);
+    final shown = review.ply ?? moves.length;
+    final locked = review.browsing || review.loading;
     final flipped = g != null && g['myWhite'] == false;
     final white = g?['white'] as String? ?? context.tr('White pieces'),
         black = g?['state'] == 'waiting'
@@ -509,15 +536,44 @@ class _StudioState extends State<Studio> {
       children: [
         player(flipped ? white : black, !flipped),
         ChessBoard(
-          fen: g?['fen'] ?? study[step],
+          fen: review.fen ?? g?['fen'] ?? study[step],
           flipped: flipped,
-          checkedKing: g?['checkedKing'] as String?,
+          checkedKing: review.browsing ? null : g?['checkedKing'] as String?,
           selected: selected,
           targets: targets,
-          lastMove: moves.isEmpty ? '' : moves.last,
-          onSquare: g == null ? null : tapSquare,
+          lastMove: shown == 0 ? '' : moves[shown - 1],
+          onSquare: locked || g?['state'] != 'playing' ? null : tapSquare,
         ),
         player(flipped ? black : white, flipped),
+        if (g != null && moves.isNotEmpty) ...[
+          if (review.loading) const LinearProgressIndicator(),
+          if (review.failed)
+            Text(
+              context.tr('Could not load moves. Try again.'),
+              textAlign: TextAlign.center,
+            ),
+          ReviewBar(
+            step: shown,
+            count: moves.length,
+            loading: review.loading || working,
+            caption: shown == 0
+                ? context.tr('Starting position')
+                : '${moves[shown - 1].substring(0, 2)} ${moves[shown - 1].substring(2)}',
+            seek: seek,
+          ),
+          if (locked)
+            FilledButton.icon(
+              onPressed: review.resume,
+              icon: const Icon(Icons.skip_next),
+              label: Text(
+                context.tr(
+                  g['state'] == 'playing'
+                      ? 'Return to live game'
+                      : 'Go to final position',
+                ),
+              ),
+            ),
+        ],
         if (g == null)
           Row(
             textDirection: TextDirection.ltr,
@@ -675,7 +731,9 @@ class _StudioState extends State<Studio> {
         const SizedBox(height: 12),
         Text(
           context.tr(
-            waiting
+            review.browsing && !ended
+                ? 'Reviewing moves · clocks are running'
+                : waiting
                 ? (g['code'] == null
                       ? 'Looking for another player…'
                       : 'Share this invitation code')
@@ -715,7 +773,7 @@ class _StudioState extends State<Studio> {
             ),
             child: Text(context.tr('Review moves')),
           ),
-        if (!ended && !waiting) ...[
+        if (!ended && !waiting && !review.browsing && !review.loading) ...[
           if (g['canClaim'] == true)
             OutlinedButton(
               onPressed: working ? null : () => draw('claim'),
@@ -743,7 +801,12 @@ class _StudioState extends State<Studio> {
                 ],
               ),
         ],
-        if (moves.isNotEmpty) MoveHistory(moves: moves),
+        if (moves.isNotEmpty)
+          MoveHistory(
+            moves: moves,
+            highlight: review.ply,
+            onPick: working || review.loading ? null : seek,
+          ),
         const SizedBox(height: 22),
         if (ended)
           FilledButton(
@@ -760,7 +823,9 @@ class _StudioState extends State<Studio> {
           )
         else
           OutlinedButton(
-            onPressed: working ? null : leave,
+            onPressed: working || review.browsing || review.loading
+                ? null
+                : leave,
             child: Text(
               context.tr(
                 waiting

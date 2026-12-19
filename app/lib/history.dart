@@ -1,3 +1,4 @@
+import 'review_bar.dart';
 import 'strings.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -128,16 +129,39 @@ class ReplayPage extends StatefulWidget {
 }
 
 class _ReplayPageState extends State<ReplayPage> {
-  late final data = request('/games/${widget.id}/moves');
+  late bool flipped = widget.flipped;
+  late var data = request('/games/${widget.id}/moves');
   int step = 0;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.tr('Review moves'))),
+    appBar: AppBar(
+      title: Text(context.tr('Review moves')),
+      actions: [
+        IconButton(
+          tooltip: context.tr('Flip board'),
+          icon: const Icon(Icons.swap_vert),
+          onPressed: () => setState(() => flipped = !flipped),
+        ),
+      ],
+    ),
     body: FutureBuilder<Map<String, dynamic>>(
       future: data,
       builder: (context, snap) {
         if (snap.hasError)
-          return Center(child: Text(context.notice(snap.error.toString())));
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(context.notice(snap.error.toString())),
+                TextButton(
+                  onPressed: () => setState(() {
+                    data = request('/games/${widget.id}/moves');
+                  }),
+                  child: Text(context.tr('Retry')),
+                ),
+              ],
+            ),
+          );
         if (!snap.hasData)
           return const Center(child: CircularProgressIndicator());
         final rows = snap.data!['items'] as List;
@@ -153,39 +177,16 @@ class _ReplayPageState extends State<ReplayPage> {
                 children: [
                   ChessBoard(
                     fen: item?['fen'] ?? snap.data!['initialFen'],
-                    flipped: widget.flipped,
+                    flipped: flipped,
                     lastMove: uci ?? '',
                   ),
-                  Row(
-                    textDirection: TextDirection.ltr,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      IconButton(
-                        onPressed: step > 0
-                            ? () => setState(() => step--)
-                            : null,
-                        onLongPress: () => setState(() => step = 0),
-                        tooltip: context.tr('Previous · hold for start'),
-                        icon: const Icon(Icons.chevron_left),
-                      ),
-                      Text(
-                        uci == null
-                            ? context.tr('Starting position')
-                            : '${uci.substring(0, 2)} ${uci.substring(2)}  ·  ${item['san']}',
-                      ),
-                      IconButton(
-                        onPressed: step < rows.length
-                            ? () => setState(() => step++)
-                            : null,
-                        onLongPress: () => setState(() => step = rows.length),
-                        tooltip: context.tr('Next · hold for last'),
-                        icon: const Icon(Icons.chevron_right),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    '$step / ${rows.length}',
-                    textDirection: TextDirection.ltr,
+                  ReviewBar(
+                    step: step,
+                    count: rows.length,
+                    seek: (value) => setState(() => step = value),
+                    caption: uci == null
+                        ? context.tr('Starting position')
+                        : '${uci.substring(0, 2)} ${uci.substring(2)}  ·  ${item['san']}',
                   ),
                 ],
               ),

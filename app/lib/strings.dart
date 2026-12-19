@@ -20,6 +20,11 @@ extension StudioStrings on BuildContext {
 
 const translations = <String, String>{
   'Guest': 'ضيف',
+  'Could not load moves. Try again.': 'تعذّر تحميل النقلات. حاول مجددًا.',
+  'Return to live game': 'العودة للمباراة المباشرة',
+  'Reviewing moves · clocks are running': 'مراجعة النقلات · الوقت مستمر',
+  'Go to final position': 'الذهاب للوضع النهائي',
+  'Flip board': 'قلب الرقعة',
   'Opponent': 'الخصم',
   'Google sign-in is not configured.': 'تسجيل الدخول بحساب Google غير مفعّل.',
   'A verified Google address is required.': 'استخدم بريد Google مؤكّدًا.',
