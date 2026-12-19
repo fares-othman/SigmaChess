@@ -34,9 +34,9 @@ S32,25/01/2027,انتهاء الوقت والكش مات والجمود ونقص
 S33,26/01/2027,عرض التعادل والرد والمطالبة والتكرار,تزامن الاستسلام وقبول التعادل ينتج نهاية واحدة,partial,"Offers, answers and current position claims. Intended move claims pending"
 S34,27/01/2027,الاستسلام والخروج وإعادة اللعب وشاشة النتيجة,تزامن الاستسلام وقبول التعادل ينتج نهاية واحدة,partial,"Results, resignation and new game. Rematch pending"
 S35,28/01/2027,تسوية ست فئات تصنيف مرة واحدة وحفظ قبل وبعد,تزامن الاستسلام وقبول التعادل ينتج نهاية واحدة,done,Six categories and single settlement tests
-S36,31/01/2027,البحث وطلبات الصداقة وقبولها وإلغاؤها,لا يتخطى المحظور صلاحيات الدعوة ولا تتغير النقاط محليًا,planned,
-S37,01/02/2027,حذف صديق والحظر وفكه والإبلاغ,لا يتخطى المحظور صلاحيات الدعوة ولا تتغير النقاط محليًا,planned,
-S38,02/02/2027,تحدي صديق وقبول أو رفض أو انتهاء الدعوة,لا يتخطى المحظور صلاحيات الدعوة ولا تتغير النقاط محليًا,planned,
+S36,31/01/2027,البحث وطلبات الصداقة وقبولها وإلغاؤها,لا يتخطى المحظور صلاحيات الدعوة ولا تتغير النقاط محليًا,done,Verified player search and request permissions tested in MySQL and Flutter
+S37,01/02/2027,حذف صديق والحظر وفكه والإبلاغ,لا يتخطى المحظور صلاحيات الدعوة ولا تتغير النقاط محليًا,done,Remove and block flows plus reporting and bidirectional matchmaking exclusion tested
+S38,02/02/2027,تحدي صديق وقبول أو رفض أو انتهاء الدعوة,لا يتخطى المحظور صلاحيات الدعوة ولا تتغير النقاط محليًا,done,Five-minute named challenges with clock and rating choice. Concurrent acceptance produces one game
 S39,03/02/2027,تسمية لاعبين على جهاز واحد وتبادل الدور,لا يتخطى المحظور صلاحيات الدعوة ولا تتغير النقاط محليًا,done,Local host and named Black guest
 S40,04/02/2027,تأكيد المستسلم أو التعادل المحلي ومنع التصنيف,لا يتخطى المحظور صلاحيات الدعوة ولا تتغير النقاط محليًا,done,Server-enforced unrated local endings
 S41,07/02/2027,تصفح النقلات أثناء اللعب مع استمرار الساعة,وصول نقلة أثناء المراجعة لا يغيّر الموضع المعروض ولا يضيّع النقلة,done,Pinned history stays independent of live clocks and incoming moves

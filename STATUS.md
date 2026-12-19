@@ -1,21 +1,22 @@
 # Sigma Chess • 19 December 2026
 
-[PR 3](https://github.com/fares-othman/SigmaChess/pull/3) merged at 24d14fd. Continue S36–S38 on fares/friends-challenges. Five MySQL social tests, three history tests and the live smoke pass. Migration 003 was applied twice. Flutter social controls pass Arabic and English flow tests. Next complete concurrent acceptance checks and release build.
+[PR 3](https://github.com/fares-othman/SigmaChess/pull/3) merged at 24d14fd. S36–S38 are on fares/friends-challenges. Apply db/migrations/003_direct_challenges.sql before upgrading an existing server. The migration was tested twice against a disposable MySQL schema.
 
 ## Branch checkpoint
 
+- S36–S38 implemented. Find players, manage requests, remove friends, block or unblock, submit reports and challenge friends. Incoming direct invitations refresh on the Friends tab every five seconds. The sender plays White. Invitations expire after five minutes.
 - S41–S45 implemented. Browse with arrows or select a move. Hold left for the start and right for the latest position. The live clock continues, and the board stays read-only until returning to the live position. Saved replay supports switching sides.
 - My Games → Filter games supports an exact verified username, speed, mode, rating status and outcome. A profile contains only username, country and six ratings. Head-to-head totals are scoped to the signed-in player's games. Blocked accounts cannot look up one another.
-- 33 done, 12 partial, 45 planned. See docs/sessions.csv. These are task counts, not a release percentage.
+- 36 done, 12 partial, 42 planned. See docs/sessions.csv. These are task counts, not a release percentage.
 - Play opens first. Compact layouts use bottom tabs. Wider layouts use the header. Arabic and English preferences persist on this device when preference storage is available. Tokens stay in memory.
-- The Friends shortcut uses the existing private invitation flow. Puzzles, themes and subscription are coming-soon screens. The artwork comes from sources/6_Logo_Design/SigmaChess.png.
+- Puzzles, themes and subscription are coming-soon screens. The artwork comes from sources/6_Logo_Design/SigmaChess.png.
 - Flutter tests cover both languages at 320×640, 360×800, 900×700 and 1440×900, changing window size, invitation drafts, promotion notation and board orientation. Mock HTTP tests double-tap a rated 2+1.5 game on an Arabic phone and English desktop, check one identical request each and return from a synthetic finished game. These tests do not replace device or design review.
 
 ## What works locally
 
 - Flutter connects directly to FastAPI. MySQL 8.4 is the only runtime and test database. The 20 product tables and 4 operational tables are in server/schema.sql. The original starter and designs in sources/ are historical evidence only.
 - Email registration, verification and resend, password reset, login by username or email, revocation and optional Google browser handoff are implemented. Browser/provider responses and outgoing mail were simulated in tests.
-- Four play modes, ten clocks including 2+1.5, six independent ratings starting at 1000, promotion, castling, en passant, capture rows, checks, clock expiration, offers, claims, resignation, results, private history and post-game arrow replay are wired to the client. Friend games use invitation codes for now.
+- Four play modes, ten clocks including 2+1.5, six independent ratings starting at 1000, promotion, castling, en passant, capture rows, checks, clock expiration, offers, claims, resignation, results, private history and post-game arrow replay are wired to the client. Friend games support direct challenges and invitation codes.
 - Authorized live snapshots and REST recovery work with the same MySQL history. Run the deadline worker described in README.md when both players may disconnect.
 
 ## Verification
@@ -24,8 +25,8 @@ This branch reran Flutter, the live transport test and the new MySQL tests local
 
 | Check | Observed locally |
 |---|---|
-| Python 3.12 against MySQL Community 8.4.13 | 3 new tests passed including 22 matches, cursor pagination, privacy and blocks |
-| Flutter 3.50.3 and Dart 3.14.3 | 28 widget and unit tests passed, analyzer clean |
+| Python 3.12 against MySQL Community 8.4.13 | 7 social tests and 3 player history tests passed, including concurrent acceptance and block enforcement |
+| Flutter 3.50.3 and Dart 3.14.3 | 30 widget and unit tests passed, analyzer clean |
 | Release web compilation | Passed with a loopback API address |
 | Real Dart transport to Uvicorn over HTTP and WebSocket | Two test accounts paired, moved, retried a capture, reconnected and verified live positions, both result perspectives and filtered history |
 | MySQL upgrade | Applied 002 twice to the earlier 23-table schema, ending with 24 tables and all 10 clocks |
@@ -37,10 +38,10 @@ See docs/mysql.md, docs/protocol.md and .github/workflows/sigma.yml for reproduc
 
 1. Run real SMTP and Google flows on HTTPS staging. Add durable session restoration on supported platforms, token rotation, avatar upload and route-level abuse protection. The current client stores its token only in memory and can recover an active match after signing back in.
 2. Complete screen-by-screen mobile and desktop acceptance. The tested layouts are 320×640, 360×800, 900×700 and 1440×900 widget surfaces. Native builds and physical devices are unverified.
-3. Add social relationships, named challenges, blocking, chat, reports and notifications. Profile lookup checks existing blocks. The block management UI and matchmaking enforcement remain open.
+3. Add chat, notifications and a moderation workflow for submitted reports. Verify invitation delivery with two physical devices.
 4. Benchmark matching and live subscriptions before scaling. They use a serialized queue and MySQL version polling. The event log has no separate delivery worker. The starter engine runs inside the move transaction. Complete independent models, hybrid inference, review jobs and developer diagnostics before release.
 5. Confirm the provisional rating policy (K=24 and fixed AI baseline 1000), host, domain, physical restore drill and deployment approvals. No deployment, public release or automatic scheduler has been created.
 
 ## Resume
 
-Check the remote branch SHA and uncommitted changes first. Resume with S12–S15 for identity and session persistence, or S36–S38 for friend requests, blocking and named challenges. Run dart analyze and flutter test from app/ after flutter pub get. Use python prepare_flutter.py --sync only with an existing generated client/. The original schedule is an estimate. docs/sessions.csv records finished and partial work out of order. Preserve sources/ and avoid force pushes. Log evidence before advancing an item to done.
+Check the remote branch SHA and uncommitted changes first. Resume with S12–S15 for identity and session persistence, or S46–S48 for friend chat, in-game chat and system notifications. Run dart analyze and flutter test from app/ after flutter pub get. Use python prepare_flutter.py --sync only with an existing generated client/. The original schedule is an estimate. docs/sessions.csv records finished and partial work out of order. Preserve sources/ and avoid force pushes. Log evidence before advancing an item to done.

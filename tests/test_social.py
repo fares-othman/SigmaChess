@@ -147,3 +147,36 @@ class SocialTest(unittest.TestCase):
             self.assertEqual(self.listing(1)["challenges"], [])
             if action == "remove":
                 self.connect()
+
+    def test_simultaneous_accepts_create_one_game(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        self.connect()
+        cid = self.invite()["id"]
+        gate = Barrier(2)
+
+        def accept():
+            with TestClient(app) as client:
+                gate.wait(timeout=10)
+                return client.post(
+                    f"/v1/challenges/{cid}/accept", headers=self.headers[1]
+                )
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(lambda _: accept(), range(2)))
+        self.assertEqual(sorted(r.status_code for r in responses), [200, 404])
+        game = next(r.json() for r in responses if r.status_code == 200)
+        for h in self.headers[:2]:
+            view = self.client.get("/v1/me", headers=h).json()["game"]
+            self.assertEqual(view["id"], game["id"])
+        self.post(1, "games/" + game["id"] + "/leave", {})
+
+    def test_queue_cannot_be_bypassed_by_a_challenge(self):
+        self.connect()
+        cid = self.invite()["id"]
+        pending = self.post(0, "games", {"mode": "friend"})
+        self.post(1, f"challenges/{cid}/accept", {}, 409)
+        self.post(0, "games/" + pending["id"] + "/leave", {"cancelOnly": True})
+        accepted = self.post(1, f"challenges/{cid}/accept", {})
+        self.post(0, "games/" + accepted["id"] + "/leave", {})
