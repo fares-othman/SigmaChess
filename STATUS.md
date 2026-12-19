@@ -1,6 +1,6 @@
-# Sigma Chess • 18 December 2026
+# Sigma Chess • 19 December 2026
 
-[Pull request 1](https://github.com/fares-othman/SigmaChess/pull/1) is open from fares/sigma-foundation into main. The owner reviews and merges. Keep future work on the existing branch while the foundation has not been merged.
+[Pull request 1](https://github.com/fares-othman/SigmaChess/pull/1) landed on main at 637c190. Continue S16 and S17 on fares/flutter-ar-en. Push each tested increment to this branch and leave the merge for owner review.
 
 ## What works locally
 
