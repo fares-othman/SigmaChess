@@ -61,3 +61,5 @@ Open My games from the history icon. Filter by time category, game type, rated s
 This development branch has no production deployment. Google sign-in and production mail delivery require real provider configuration and staging tests. No personal account or game records were imported.
 
 Run `python -m server.deadlines` in another process with the same MySQL configuration to settle games even when both players are offline. The server also checks deadlines when a player connects or submits a command.
+
+For deterministic search comparisons and timing reports, see [Search comparison](docs/search.md).
