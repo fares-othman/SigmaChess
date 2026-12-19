@@ -1,6 +1,6 @@
 # Sigma Chess • 19 December 2026
 
-S49 merged in [PR 10](https://github.com/fares-othman/SigmaChess/pull/10). S15 signup details and optional photo passed 49 backend tests, live REST and WebSocket, 25-table restore, analyzer and 41 Flutter tests. Google provider, SMTP and native file dialogs still need live checks.
+S15 merged in [PR 11](https://github.com/fares-othman/SigmaChess/pull/11). S53–55 add [local search comparisons](docs/search.md) and timed live replies. Verified with 55 server tests, live Dart, restore and 30 additional positions. Next audit and split training data. No new model has been deployed.
 
 ## Branch checkpoint
 
