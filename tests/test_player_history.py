@@ -58,3 +58,54 @@ class PlayerHistoryTest(unittest.TestCase):
             result = self.lookup(viewer, target[1])
             self.assertEqual(result.status_code, 404)
             self.assertEqual(result.json(), {"detail": "Player unavailable."})
+
+    def test_filtered_pages_keep_totals_and_exclude_other_players(self):
+        ids = []
+        for i in range(22):
+            settings = {"mode": "friend", "timeControl": "3+3", "rated": i != 21}
+            invitation = self.client.post("/v1/games", headers=self.a[2], json=settings)
+            self.assertEqual(invitation.status_code, 200)
+            game = self.client.post(
+                "/v1/games",
+                headers=self.b[2],
+                json={**settings, "code": invitation.json()["code"]},
+            ).json()
+            self.assertEqual(game["state"], "playing")
+            gid = game["id"]
+            done = self.client.post(
+                f"/v1/games/{gid}/leave", headers=self.b[2], json={}
+            )
+            self.assertEqual(done.json()["result"], "1-0")
+            if settings["rated"]:
+                ids.append(gid)
+        query = {
+            "opponent": self.b[1],
+            "rated": "true",
+            "speed": "Blitz",
+            "mode": "friend",
+        }
+
+        def page(who, **extra):
+            response = self.client.get(
+                "/v1/me/history", headers=who[2], params={**query, **extra}
+            )
+            self.assertEqual(response.status_code, 200)
+            return response.json()
+
+        first = page(self.a)
+        self.assertEqual(len(first["items"]), 20)
+        self.assertEqual(first["record"], dict(win=21, loss=0, draw=0))
+        second = page(self.a, before=first["next"])
+        self.assertEqual(second["record"], first["record"])
+        self.assertIsNone(second["next"])
+        self.assertEqual([x["id"] for x in first["items"] + second["items"]], ids[::-1])
+        self.assertEqual(len(page(self.a, rated="false")["items"]), 1)
+        self.assertEqual(page(self.a, mode="random")["items"], [])
+        outsider = self.account()
+        self.assertEqual(page(outsider)["items"], [])
+        self.assertEqual(
+            self.client.get(
+                f"/v1/games/{ids[0]}/moves", headers=outsider[2]
+            ).status_code,
+            404,
+        )

@@ -32,6 +32,12 @@ To check the UI locally, run `flutter pub get`, `dart analyze` and `flutter test
 
 For physical devices use the reachable HTTPS API origin without a trailing slash or /v1. The generated client/ directory is ignored. Edit app/ and refresh the generated copy using `python prepare_flutter.py --sync`. Session tokens live in memory. Sign in after reopening to recover an active game.
 
+### Review games and compare results
+
+During a game, select a move in the list or use the arrows below the board. Hold the left arrow for the initial position and the right arrow to catch up. Clocks continue and new moves update the total while you browse. Return to the current position to play. After a game, open Review moves and use the flip button for the other perspective.
+
+Open My games from the history icon. Filter by time category, game type, rated status or result. Enter the exact username of a verified player to see their country, six ratings and your shared results. The totals cover every page and include all outcomes. Other players' private games stay hidden.
+
 ### Review and test
 
 - [MySQL schema, integration tests and backup drill](docs/mysql.md)
