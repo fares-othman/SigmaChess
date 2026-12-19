@@ -63,6 +63,8 @@ CREATE TABLE games (
 
 CREATE TABLE challenges (
   challenge_id BIGINT NOT NULL AUTO_INCREMENT,
+  rated BOOLEAN NOT NULL DEFAULT FALSE,
+  expires_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   sender_id BIGINT NOT NULL,
   recipient_id BIGINT NOT NULL,
   time_control_id BIGINT NOT NULL,

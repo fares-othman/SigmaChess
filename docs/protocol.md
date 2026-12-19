@@ -35,3 +35,9 @@ Run python -m tests.live_smoke against a disposable MySQL _test database after r
 GET /v1/me/history accepts optional speed (Rapid, Blitz, Bullet), mode (friend, random, local, ai), rated (true or false), outcome (win, loss, draw), opponent (exact account username) and before (exclusive event ID). Use the same filters for subsequent pages. Outcomes are from the authenticated player's seat. Shared-board nicknames never match a username filter.
 
 With opponent, the reply includes profile (username, country, ratings) and record (win, draw, loss) for the viewer against that account. The record respects speed, mode and rated filters across all pages regardless of outcome. Unverified, unknown or mutually blocked accounts return the same 404. A profile query never grants access to another player's private game history.
+
+## Friends and direct challenges
+
+Authenticated GET /v1/social returns friends, incoming, outgoing, blocked, challenges and playing. Use q to search up to twenty other verified usernames excluding existing relationships and blocks. POST /v1/social takes username and action (request, accept, decline, cancel, remove, block, unblock or report). Reports also require a nonempty reason up to 500 characters. Blocking cancels the relationship and pending direct invitations. It excludes future random matches and private code joins in both directions. Existing games keep their normal rules.
+
+POST /v1/challenges takes username, timeControl and rated. The server gives an accepted friend five minutes to answer. The recipient may POST /v1/challenges/{id}/accept or /decline and only the sender may POST /v1/challenges/{id}/cancel. An expired invitation is hidden and cannot be accepted. Acceptance checks both seats are free and creates a single friend game with the sender playing White. The sender can recover it through GET /v1/me.

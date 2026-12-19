@@ -23,7 +23,7 @@ from .contracts import MoveCommand
 from .database import db, one
 from .engine import Engine
 from .google_login import configure
-from .social import blocked, lock_lobby, router as social_router
+from .social import blocked, lock_lobby, player, relationship, router as social_router
 from .rules import CONTROLS, apply_move, material
 
 app = FastAPI(title="Sigma Chess")
@@ -326,6 +326,125 @@ def me(uid=Depends(viewer)):
         return p
 
 
+def activate(c, gid, idx, rated, white, black, mode, guest):
+    if white or black:
+        c.execute(
+            """UPDATE challenges SET status='cancelled' WHERE status='pending'
+                    AND (sender_id IN (%s,%s) OR recipient_id IN (%s,%s))""",
+            (white, black, white, black),
+        )
+    stamp = now(c)
+    ms = CONTROLS[idx - 1]["initialMs"]
+    c.execute(
+        """INSERT INTO games(game_id,time_control_id,mode,rated,initial_fen,started_at,result,
+               turn_started_at,deadline) VALUES(%s,%s,%s,%s,%s,%s,'*',%s,%s)""",
+        (
+            gid,
+            idx,
+            mode,
+            rated,
+            chess.STARTING_FEN,
+            stamp,
+            stamp,
+            stamp + timedelta(milliseconds=ms),
+        ),
+    )
+    for side, player in [("white", white), ("black", black)]:
+        kind = "account" if player else ("ai" if mode == "ai" else "guest")
+        c.execute(
+            """INSERT INTO game_seats(game_id,color,seat_type,user_id,model_id,local_name,clock_ms)
+                   VALUES(%s,%s,%s,%s,%s,%s,%s)""",
+            (
+                gid,
+                side,
+                kind,
+                player,
+                1 if kind == "ai" else None,
+                guest.strip() if kind == "guest" else None,
+                ms,
+            ),
+        )
+    c.execute("UPDATE games SET state='playing' WHERE game_id=%s", (gid,))
+    g, seats, b = load(c, gid, white or black)
+    record(c, g, "game.started", "system", {"mode": mode})
+
+
+class DirectChallenge(BaseModel):
+    username: str = Field(pattern=r"^[a-zA-Z0-9_]{3,32}$")
+    timeControl: str
+    rated: bool = False
+
+
+def require_friend(c, uid, other):
+    rel = relationship(c, uid, other)
+    if not rel or rel["status"] != "accepted" or blocked(c, uid, other):
+        raise HTTPException(403, "Friend required.")
+
+
+@app.post("/v1/challenges")
+def challenge(req: DirectChallenge, uid=Depends(viewer)):
+    idx = next(
+        (i for i, t in enumerate(CONTROLS, 1) if t["id"] == req.timeControl), None
+    )
+    if not idx:
+        raise HTTPException(422, "Check time or guest name.")
+    with db() as c:
+        lock_lobby(c)
+        other = player(c, uid, req.username)
+        require_friend(c, uid, other)
+        if current(c, uid) or current(c, other):
+            raise HTTPException(409, "Player busy.")
+        if one(
+            c,
+            """SELECT challenge_id FROM challenges WHERE status='pending'
+                   AND expires_at>NOW(3) AND ((sender_id=%s AND recipient_id=%s)
+                   OR (sender_id=%s AND recipient_id=%s))""",
+            (uid, other, other, uid),
+        ):
+            raise HTTPException(409, "Challenge already pending.")
+        c.execute(
+            """INSERT INTO challenges(sender_id,recipient_id,time_control_id,rated,status,expires_at)
+                    VALUES(%s,%s,%s,%s,'pending',NOW(3)+INTERVAL 5 MINUTE)""",
+            (uid, other, idx, req.rated),
+        )
+        return {"id": c.lastrowid, "expiresIn": 300}
+
+
+@app.post("/v1/challenges/{cid}/{action}")
+def answer_challenge(
+    cid: int, action: Literal["accept", "decline", "cancel"], uid=Depends(viewer)
+):
+    with db() as c:
+        lock_lobby(c)
+        row = one(
+            c,
+            """SELECT * FROM challenges WHERE challenge_id=%s AND status='pending'
+                    AND expires_at>NOW(3) FOR UPDATE""",
+            (cid,),
+        )
+        if not row or row["sender_id" if action == "cancel" else "recipient_id"] != uid:
+            raise HTTPException(404, "Invitation unavailable.")
+        if action != "accept":
+            c.execute(
+                "UPDATE challenges SET status=%s WHERE challenge_id=%s",
+                ("declined" if action == "decline" else "cancelled", cid),
+            )
+            return {"ok": True}
+        sender = row["sender_id"]
+        require_friend(c, uid, sender)
+        if current(c, uid) or current(c, sender):
+            raise HTTPException(409, "Player busy.")
+        gid = str(uuid4())
+        activate(
+            c, gid, row["time_control_id"], row["rated"], sender, uid, "friend", ""
+        )
+        c.execute(
+            "UPDATE challenges SET status='accepted',game_id=%s WHERE challenge_id=%s",
+            (gid, cid),
+        )
+    return read_game(UUID(gid), uid)
+
+
 @app.post("/games")
 @app.post("/v1/games")
 def start(req: Start, uid=Depends(viewer)):
@@ -381,40 +500,7 @@ def start(req: Start, uid=Depends(viewer)):
             c.execute("DELETE FROM match_queue WHERE id=%s", (gid,))
         elif req.mode == "ai" and secrets.randbelow(2):
             white, black = None, uid
-        stamp = now(c)
-        ms = CONTROLS[idx - 1]["initialMs"]
-        c.execute(
-            """INSERT INTO games(game_id,time_control_id,mode,rated,initial_fen,started_at,result,
-                   turn_started_at,deadline) VALUES(%s,%s,%s,%s,%s,%s,'*',%s,%s)""",
-            (
-                gid,
-                idx,
-                req.mode,
-                rated,
-                chess.STARTING_FEN,
-                stamp,
-                stamp,
-                stamp + timedelta(milliseconds=ms),
-            ),
-        )
-        for side, player in [("white", white), ("black", black)]:
-            kind = "account" if player else ("ai" if req.mode == "ai" else "guest")
-            c.execute(
-                """INSERT INTO game_seats(game_id,color,seat_type,user_id,model_id,local_name,clock_ms)
-                       VALUES(%s,%s,%s,%s,%s,%s,%s)""",
-                (
-                    gid,
-                    side,
-                    kind,
-                    player,
-                    1 if kind == "ai" else None,
-                    req.guest.strip() if kind == "guest" else None,
-                    ms,
-                ),
-            )
-        c.execute("UPDATE games SET state='playing' WHERE game_id=%s", (gid,))
-        g, seats, b = load(c, gid, uid)
-        record(c, g, "game.started", "system", {"mode": req.mode})
+        activate(c, gid, idx, rated, white, black, req.mode, req.guest)
     # Release the lobby lock before the engine thinks.
     return read_game(UUID(gid), uid)
 

@@ -1,6 +1,6 @@
 # Sigma Chess • 19 December 2026
 
-[PR 3](https://github.com/fares-othman/SigmaChess/pull/3) merged at 24d14fd. Continue S36–S38 on fares/friends-challenges. Three MySQL relationship tests and the existing live smoke pass. Next add direct challenge lifecycle and Flutter controls.
+[PR 3](https://github.com/fares-othman/SigmaChess/pull/3) merged at 24d14fd. Continue S36–S38 on fares/friends-challenges. Five MySQL social tests, three history tests and the live smoke pass. Migration 003 was applied twice. Next wire Flutter controls.
 
 ## Branch checkpoint
 

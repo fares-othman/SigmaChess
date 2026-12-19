@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from .auth import viewer
 from .database import db, one
+from .rules import CONTROLS
 
 router = APIRouter(prefix="/v1/social")
 
@@ -87,6 +88,30 @@ def directory(q: str = Query("", max_length=32), uid=Depends(viewer)):
                 (uid, q.strip(), uid, uid, uid, uid, q.strip()),
             )
             result["matches"] = c.fetchall()
+        c.execute(
+            """SELECT ch.challenge_id AS id,u.username,ch.sender_id,ch.time_control_id,ch.rated,
+                   CEIL(TIMESTAMPDIFF(MICROSECOND,NOW(3),ch.expires_at)/1000000) AS remaining
+                   FROM challenges ch JOIN users u
+                     ON u.user_id=IF(ch.sender_id=%s,ch.recipient_id,ch.sender_id)
+                   WHERE (ch.sender_id=%s OR ch.recipient_id=%s)
+                   AND ch.status='pending' AND ch.expires_at>NOW(3)
+                   ORDER BY ch.challenge_id DESC""",
+            (uid, uid, uid),
+        )
+        result["challenges"] = []
+        for row in c.fetchall():
+            row["sent"] = row.pop("sender_id") == uid
+            row["rated"] = bool(row["rated"])
+            row["timeControl"] = CONTROLS[row.pop("time_control_id") - 1]["id"]
+            result["challenges"].append(row)
+        result["playing"] = bool(
+            one(
+                c,
+                """SELECT 1 FROM game_seats s JOIN games g USING(game_id)
+                            WHERE s.user_id=%s AND g.state='playing' LIMIT 1""",
+                (uid,),
+            )
+        )
         return result
 
 

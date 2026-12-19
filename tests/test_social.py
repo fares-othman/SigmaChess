@@ -96,3 +96,54 @@ class SocialTest(unittest.TestCase):
         self.assertEqual((a["state"], b["state"]), ("waiting", "waiting"))
         for i, g in enumerate((a, b)):
             self.post(i, "games/" + g["id"] + "/leave", {"cancelOnly": True})
+
+    def invite(self, code=200):
+        return self.post(
+            0,
+            "challenges",
+            dict(username=self.names[1], rated=True, timeControl="2+1.5"),
+            code,
+        )
+
+    def test_challenge_accept_once(self):
+        self.invite(403)
+        self.connect()
+        cid = self.invite()["id"]
+        self.invite(409)
+        path = f"challenges/{cid}/accept"
+        self.post(0, path, {}, 404)
+        self.post(2, path, {}, 404)
+        self.post(1, f"challenges/{cid}/cancel", {}, 404)
+        self.assertTrue(self.listing(0)["challenges"][0]["sent"])
+        self.assertFalse(self.listing(1)["challenges"][0]["sent"])
+        game = self.post(1, path, {})
+        self.assertEqual(game["white"], self.names[0])
+        self.assertEqual(game["black"], self.names[1])
+        self.assertEqual(game["timeControl"], "2+1.5")
+        self.assertTrue(game["rated"])
+        self.assertEqual(self.listing(0)["challenges"], [])
+        self.assertTrue(self.listing(0)["playing"])
+        self.post(1, path, {}, 404)
+        self.invite(409)
+        self.post(0, "games/" + game["id"] + "/leave", {})
+
+    def test_challenge_decline_cancel_expire_and_block(self):
+        self.connect()
+        for actor, action in [(1, "decline"), (0, "cancel")]:
+            cid = self.invite()["id"]
+            self.post(actor, f"challenges/{cid}/{action}", {})
+            self.post(1, f"challenges/{cid}/accept", {}, 404)
+        cid = self.invite()["id"]
+        with db() as c:
+            c.execute(
+                "UPDATE challenges SET expires_at=NOW(3) WHERE challenge_id=%s", (cid,)
+            )
+        self.post(1, f"challenges/{cid}/accept", {}, 404)
+        self.assertEqual(self.listing(0)["challenges"], [])
+        for action in ["remove", "block"]:
+            cid = self.invite()["id"]
+            self.change(0, 1, action)
+            self.post(1, f"challenges/{cid}/accept", {}, 404)
+            self.assertEqual(self.listing(1)["challenges"], [])
+            if action == "remove":
+                self.connect()
