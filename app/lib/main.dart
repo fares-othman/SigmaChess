@@ -2,6 +2,7 @@ import 'social.dart';
 import 'chat.dart';
 import 'inbox.dart';
 import 'details.dart';
+import 'password.dart';
 
 import 'dart:convert';
 
@@ -897,10 +898,11 @@ class _StudioState extends State<Studio> {
 
   Widget sectionPage() {
     final tr = context.tr;
+    final password = upcoming == 'Change password' && uid != null;
     final details = upcoming == 'Account details' && uid != null;
     final messages = upcoming == 'Messages' && uid != null;
     if (section == Section.puzzles ||
-        (upcoming != null && !messages && !details)) {
+        (upcoming != null && !messages && !details && !password)) {
       return Soon(
         upcoming ?? section.label,
         upcoming == null
@@ -946,6 +948,13 @@ class _StudioState extends State<Studio> {
             selected: details,
             selectedTileColor: cream,
             onTap: () => setState(() => upcoming = 'Account details'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.key),
+            title: Text(tr('Change password')),
+            selected: password,
+            selectedTileColor: cream,
+            onTap: () => setState(() => upcoming = 'Change password'),
           ),
           ListTile(
             leading: const Icon(Icons.mail_outline),
@@ -995,8 +1004,20 @@ class _StudioState extends State<Studio> {
         ),
       ],
     );
-    if (!messages && !details) return menu;
-    final inbox = details
+    if (!messages && !details && !password) return menu;
+    final inbox = password
+        ? ChangePassword(
+            onExpired: clearSession,
+            key: ValueKey(uid),
+            onBack: () => navigate(Section.menu),
+            onChanged: () {
+              clearSession();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(tr('Password changed. Sign in again.'))),
+              );
+            },
+          )
+        : details
         ? AccountDetails(
             key: ValueKey(uid),
             onBack: () => navigate(Section.menu),
@@ -1075,7 +1096,8 @@ class _StudioState extends State<Studio> {
     final tabs = game == null
         ? SectionTabs(current: section, select: navigate, wide: wide)
         : null;
-    final detailsOpen = upcoming == 'Account details';
+    final detailsOpen =
+        upcoming == 'Account details' || upcoming == 'Change password';
     final home = game == null && section == Section.play && !setup;
     final match = game != null || (section == Section.play && setup);
     final title = game != null

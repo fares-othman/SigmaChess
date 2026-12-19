@@ -69,7 +69,9 @@ def code_hash(uid, purpose, code):
 def deliver(email, code, purpose):
     msg = EmailMessage()
     msg["Subject"] = (
-        "Sigma Chess password reset" if purpose == "reset" else "Verify Sigma Chess"
+        "Sigma Chess password reset"
+        if purpose in ("reset", "password_change")
+        else "Verify Sigma Chess"
     )
     msg["To"] = email
     msg.set_content(f"Your single-use code is {code}. It expires in 10 minutes.")
@@ -196,6 +198,25 @@ def account_notice(c, uid, title, body):
     )
 
 
+def replace_password(c, uid, password):
+    c.execute(
+        """UPDATE email_codes SET used_at=NOW(3) WHERE user_id=%s
+               AND purpose IN ('reset','password_change','password_grant') AND used_at IS NULL""",
+        (uid,),
+    )
+    c.execute(
+        """UPDATE users SET password_hash=%s,login_failures=0,locked_until=NULL
+                 WHERE user_id=%s""",
+        (hasher.hash(password.get_secret_value()), uid),
+    )
+    c.execute(
+        "UPDATE sessions SET revoked_at=NOW(3) WHERE user_id=%s AND revoked_at IS NULL",
+        (uid,),
+    )
+    account_notice(c, uid, "Account update", "Your password was changed.")
+    return {"changed": True}
+
+
 def redeem(req, purpose):
     with db() as c:
         u = one(
@@ -230,17 +251,7 @@ def redeem(req, purpose):
                         "Your account is ready. Play your first game or find a friend.",
                     )
                     return new_session(c, uid)
-                c.execute(
-                    """UPDATE users SET password_hash=%s,login_failures=0,locked_until=NULL
-                             WHERE user_id=%s""",
-                    (hasher.hash(req.password.get_secret_value()), uid),
-                )
-                c.execute(
-                    "UPDATE sessions SET revoked_at=NOW(3) WHERE user_id=%s AND revoked_at IS NULL",
-                    (uid,),
-                )
-                account_notice(c, uid, "Account update", "Your password was changed.")
-                return {"changed": True}
+                return replace_password(c, uid, req.password)
             if row:
                 c.execute(
                     "UPDATE email_codes SET attempts=attempts+1 WHERE code_id=%s",
