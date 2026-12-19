@@ -24,3 +24,22 @@ On the initial position with the bundled model, fixed-depth runs on 19 December 
 | 3 | d2d4 | 9323 | 635 | 55 | 93.19% |
 
 The live server keeps depth three and caps search at two seconds, reserving 75 ms from the remaining clock. Deadlines are cooperative and the server rechecks the game clock before submitting a move. This search still holds the match row lock. Load testing and an external worker remain pending.
+
+## Independent PSO candidates (S58)
+
+Run `python -m server.pso` with the same JSON input as the comparison command. This local tool can be used without a model file or database. It does not change the live opponent.
+
+Each particle has a preference and velocity for every legal root move. Up to eight particles start at distinct moves with seeded tie breaking and priority for promotions, checks and captures. Particles move toward personal and swarm leaders. One explorer visits an unseen move each round. Each depth runs up to six rounds, scoring each distinct candidate once with fixed material and piece-square evaluation and Alpha-Beta replies. White maximizes and Black minimizes. This is a sampled shortlist and can miss a stronger move.
+
+The output includes the top five candidates, a mate result or White score, node count, elapsed time and the depth and generation of the last complete ranking. A legal playedMove is seeded first on review and appended if it falls outside the shortlist. On timeout the last whole generation is returned as partial. If none finished, the list is empty. Game-over positions return a reason and null move.
+
+### Reproduce the local benchmark
+
+Prepare games.json and the current labels.csv as described in [training](training.md). Run from the repository root.
+
+```sh
+python -m unittest tests.test_pso -v
+python -m training.benchmark_pso training/local/games.json training/local/labels.csv
+```
+
+Using seed 42, two plies and 250 ms per position, the run completed all 94 held-out positions. The first move matched Stockfish 15.1 at depth eight in 22 positions. The shortlist contained the teacher move in 40. Mean loss was 104.87 centipawns. Median time was 31.99 ms, with a 47.38 ms 95th percentile on the test host. These are pilot measurements on one sample, not a playing-strength rating.
