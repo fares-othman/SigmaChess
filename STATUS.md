@@ -1,8 +1,11 @@
 # Sigma Chess • 19 December 2026
 
-[Pull request 1](https://github.com/fares-othman/SigmaChess/pull/1) landed on main at 637c190. S16, S17 and S50 are on [PR 2](https://github.com/fares-othman/SigmaChess/pull/2) from fares/flutter-ar-en. Push each tested increment to this branch and leave the merge for owner review.
+[PR 2](https://github.com/fares-othman/SigmaChess/pull/2) merged at 12f7c88 after all checks passed. Continue S41–S45 on fares/live-review. Push tested increments without force and leave the new PR open for review.
 
 ## Branch checkpoint
+
+The live review cursor passes three tests covering new moves, stale responses, interrupted requests and retry. Next wire it into the board and verify both languages.
+
 
 - 28 done, 16 partial, 46 planned. See docs/sessions.csv. These are task counts, not a release percentage.
 - Play opens first. Compact layouts use bottom tabs. Wider layouts use the header. Arabic and English preferences persist on this device when preference storage is available. Tokens stay in memory.
