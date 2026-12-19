@@ -1,3 +1,7 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'strings.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -18,26 +22,61 @@ import 'config.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  runApp(
-    MaterialApp(
-      title: 'Sigma Chess',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: paper,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: pine,
-          primary: pine,
-          surface: paper,
-        ),
+  SharedPreferences? settings;
+  try {
+    settings = await SharedPreferences.getInstance();
+  } catch (_) {
+    // Storage may be unavailable in a private browser window.
+  }
+  runApp(SigmaApp(settings: settings));
+}
+
+class SigmaApp extends StatefulWidget {
+  const SigmaApp({super.key, this.settings});
+  final SharedPreferences? settings;
+  @override
+  State<SigmaApp> createState() => _SigmaAppState();
+}
+
+class _SigmaAppState extends State<SigmaApp> {
+  late Locale? locale = switch (widget.settings?.getString('language')) {
+    'ar' => const Locale('ar'),
+    'en' => const Locale('en'),
+    _ => null,
+  };
+
+  Future<void> changeLanguage(String code) async {
+    setState(() => locale = Locale(code));
+    try {
+      await widget.settings?.setString('language', code);
+    } catch (_) {
+      // Keep the selected language for this session.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    locale: locale,
+    supportedLocales: const [Locale('en'), Locale('ar')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    title: 'Sigma Chess',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      useMaterial3: true,
+      scaffoldBackgroundColor: paper,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: pine,
+        primary: pine,
+        surface: paper,
       ),
-      home: const Studio(),
     ),
+    home: Studio(onLanguage: changeLanguage),
   );
 }
 
 class Studio extends StatefulWidget {
-  const Studio({super.key});
+  const Studio({super.key, required this.onLanguage});
+  final ValueChanged<String> onLanguage;
   @override
   State<Studio> createState() => _StudioState();
 }
@@ -725,6 +764,12 @@ class _StudioState extends State<Studio> {
                       ),
                     ),
                   ),
+                  IconButton(
+                    tooltip: context.arabic ? 'English' : 'العربية',
+                    icon: const Icon(Icons.language, color: cream),
+                    onPressed: () =>
+                        widget.onLanguage(context.arabic ? 'en' : 'ar'),
+                  ),
                   if (uid != null)
                     Flexible(
                       child: Text(
@@ -748,7 +793,7 @@ class _StudioState extends State<Studio> {
                   TextButton(
                     onPressed: uid == null ? account : signOut,
                     child: Text(
-                      uid == null ? 'Sign in' : 'Sign out',
+                      context.tr(uid == null ? 'Sign in' : 'Sign out'),
                       style: const TextStyle(color: cream),
                     ),
                   ),
@@ -791,7 +836,7 @@ class _StudioState extends State<Studio> {
                             ),
                             if (error.isNotEmpty)
                               Text(
-                                error,
+                                context.notice(error),
                                 style: TextStyle(
                                   color: Theme.of(context).colorScheme.error,
                                 ),

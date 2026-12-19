@@ -2,6 +2,10 @@
 
 [Pull request 1](https://github.com/fares-othman/SigmaChess/pull/1) landed on main at 637c190. Continue S16 and S17 on fares/flutter-ar-en. Push each tested increment to this branch and leave the merge for owner review.
 
+## Branch checkpoint
+
+Language selection, persistent local preference and bilingual account dialogs pass 8 Flutter tests. Next finish game strings, board direction and responsive tabs.
+
 ## What works locally
 
 - Flutter connects directly to FastAPI. MySQL 8.4 is the only runtime and test database. The 20 product tables and 4 operational tables are in server/schema.sql. The original starter and designs in sources/ are historical evidence only.

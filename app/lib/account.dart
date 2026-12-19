@@ -1,3 +1,5 @@
+import 'strings.dart';
+
 import 'dart:convert';
 import 'dart:math';
 
@@ -191,12 +193,12 @@ class _AccountFormState extends State<AccountForm> {
         : TextInputType.text,
     obscureText: key == 'password',
     autocorrect: false,
-    decoration: InputDecoration(labelText: title),
+    decoration: InputDecoration(labelText: context.tr(title)),
   );
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(titles[action]!),
+    title: Text(context.tr(titles[action]!)),
     content: SingleChildScrollView(
       child: SizedBox(
         width: 340,
@@ -226,38 +228,38 @@ class _AccountFormState extends State<AccountForm> {
                     : 'Password (10+ characters)',
               ),
             const SizedBox(height: 16),
-            if (message.isNotEmpty) Text(message),
+            if (message.isNotEmpty) Text(context.notice(message)),
             FilledButton(
               onPressed: busy ? null : () => submit(),
-              child: Text(titles[action]!),
+              child: Text(context.tr(titles[action]!)),
             ),
             if (action == 'login') ...[
               if (googleAvailable)
                 OutlinedButton(
                   onPressed: busy ? null : openGoogle,
-                  child: const Text('Continue with Google'),
+                  child: Text(context.tr('Continue with Google')),
                 ),
               TextButton(
                 onPressed: busy ? null : () => switchTo('register'),
-                child: const Text('Create account'),
+                child: Text(context.tr('Create account')),
               ),
               TextButton(
                 onPressed: busy ? null : () => switchTo('resend'),
-                child: const Text('Forgot password?'),
+                child: Text(context.tr('Forgot password?')),
               ),
               TextButton(
                 onPressed: busy ? null : () => switchTo('verify'),
-                child: const Text('Verify email'),
+                child: Text(context.tr('Verify email')),
               ),
             ] else
               TextButton(
                 onPressed: busy ? null : () => switchTo('login'),
-                child: const Text('Back to sign in'),
+                child: Text(context.tr('Back to sign in')),
               ),
             if (['verify', 'reset'].contains(action))
               TextButton(
                 onPressed: busy ? null : () => submit(resend: true),
-                child: const Text('Resend code'),
+                child: Text(context.tr('Resend code')),
               ),
           ],
         ),
