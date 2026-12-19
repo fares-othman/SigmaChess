@@ -55,6 +55,12 @@ const translations = <String, String>{
   'Verify your email again.': 'أعد إرسال الرمز لتأكيد بريدك من جديد.',
   'Changing your password signs you out on all devices.':
       'سيتم تسجيل خروجك من كل الأجهزة بعد تغيير كلمة المرور.',
+  'Profile details': 'بيانات اللاعب',
+  'Continue': 'متابعة',
+  'Photo (optional)': 'الصورة (اختياري)',
+  'Save and continue': 'حفظ ومتابعة',
+  'Edit credentials': 'تعديل بيانات الدخول',
+  'Confirm password': 'تأكيد كلمة المرور',
   'Guest': 'ضيف',
   'Could not load moves. Try again.': 'تعذّر تحميل النقلات. حاول مجددًا.',
   'Return to live game': 'العودة للمباراة المباشرة',

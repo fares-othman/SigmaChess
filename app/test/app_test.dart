@@ -48,6 +48,19 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Create account'));
       await tester.pumpAndSettle();
+      expect(find.text('First name'), findsNothing);
+      for (final e in {
+        'email': 'p@example.org',
+        'username': 'player',
+        'password': 'test-password',
+      }.entries) {
+        await tester.enterText(find.byKey(ValueKey(e.key)), e.value);
+      }
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Photo (optional)'), findsOneWidget);
       expect(find.text('First name'), findsOneWidget);
       expect(find.text('Country'), findsOneWidget);
       expect(tester.takeException(), isNull);

@@ -23,7 +23,8 @@ from .auth import digest, router, viewer
 from .chat import Message, router as chat_router
 from .contracts import MoveCommand
 from .database import db, one
-from .details import encoded, router as details_router
+from .details import router as details_router
+from .photos import encoded
 from .engine import Engine
 from .google_login import configure
 from .social import blocked, lock_lobby, player, relationship, router as social_router

@@ -69,3 +69,7 @@ Use the signed-in session for all POSTs under /v1/account/password. The account 
 - /send uses the registered address only and returns a masked email and sent flag. Reuse the previous code during the 60-second cooldown. A new code invalidates the previous code and any pending change grant.
 - /verify accepts a six-digit code, valid for ten minutes and at most five failed attempts. It consumes the code and returns a five-minute grant bound to the verifying session. Keep the grant in memory only.
 - /change accepts the grant and a password of 10–128 characters. Success invalidates outstanding recovery codes, grants and all account sessions, records an account notice and requires sign-in. The same invalidation applies to signed-out password recovery.
+
+### Two-step registration (S15)
+
+The credentials step validates locally. The profile step sends the complete request, including an optional base64 photo in /v1/auth/register or the profile object in /v1/auth/google/exchange. The same photo validation applies as for /v1/account. Invalid image data fails before the user is created or a code is issued. Email confirmation is still required.

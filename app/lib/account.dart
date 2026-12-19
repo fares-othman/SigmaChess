@@ -1,3 +1,7 @@
+import 'profile_inputs.dart';
+
+import 'dart:typed_data';
+
 import 'strings.dart';
 
 import 'dart:convert';
@@ -21,6 +25,7 @@ class _AccountFormState extends State<AccountForm> {
       'proof',
       'login',
       'password',
+      'confirm',
       'email',
       'username',
       'firstName',
@@ -34,6 +39,8 @@ class _AccountFormState extends State<AccountForm> {
   String action = 'login', message = '';
   bool busy = false, googleAvailable = false;
   String? verifier;
+  Uint8List? photo;
+  bool reveal = false;
   @override
   void initState() {
     super.initState();
@@ -75,6 +82,7 @@ class _AccountFormState extends State<AccountForm> {
     'link': 'Link my Google account',
     'login': 'Sign in',
     'register': 'Create account',
+    'profile': 'Profile details',
     'verify': 'Verify email',
     'resend': 'Request reset code',
     'reset': 'Reset password',
@@ -92,12 +100,42 @@ class _AccountFormState extends State<AccountForm> {
 
   void switchTo(String page) {
     setState(() {
-      if (page == 'login') verifier = null;
+      if (page == 'login') {
+        verifier = null;
+        photo = null;
+        for (final name in [
+          'proof',
+          'firstName',
+          'lastName',
+          'country',
+          'birthDate',
+          'username',
+        ]) {
+          fields[name]!.clear();
+        }
+      }
+      reveal = false;
+      fields['confirm']!.clear();
       action = page;
       message = '';
       fields['code']!.clear();
       fields['password']!.clear();
     });
+  }
+
+  Future<void> pick() async {
+    setState(() {
+      busy = true;
+      message = '';
+    });
+    try {
+      final bytes = await choosePhoto();
+      if (mounted && bytes != null) photo = bytes;
+    } catch (e) {
+      if (mounted) message = 'Invalid profile photo.';
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   Future<void> submit({bool resend = false}) async {
@@ -107,7 +145,29 @@ class _AccountFormState extends State<AccountForm> {
       message = '';
     });
     try {
-      final path = resend ? 'resend' : action;
+      if (action == 'register') {
+        if (['username', 'email', 'password'].any((k) => read(k).isEmpty))
+          throw Exception('Complete all fields.');
+        if (!RegExp(r'^[A-Za-z0-9_]{3,32}$').hasMatch(read('username')))
+          throw Exception('Check the username.');
+        if (!RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(read('email')))
+          throw Exception('Check the entered values.');
+        if (read('password').runes.length < 10 ||
+            read('password').runes.length > 128)
+          throw Exception('Use 10 to 128 characters.');
+        if (verifier != null && read('password') != fields['confirm']!.text)
+          throw Exception('Passwords do not match.');
+        setState(() {
+          action = 'profile';
+          reveal = false;
+        });
+        return;
+      }
+      final path = resend
+          ? 'resend'
+          : action == 'profile'
+          ? 'register'
+          : action;
       final keys = switch (path) {
         'google' => ['proof'],
         'link' => ['password'],
@@ -139,13 +199,18 @@ class _AccountFormState extends State<AccountForm> {
                 'proof': read('proof').toLowerCase(),
                 if (path == 'link') 'password': read('password'),
                 if (path == 'register')
-                  'profile': {for (final key in keys) key: read(key)},
+                  'profile': {
+                    for (final key in keys) key: read(key),
+                    if (photo != null) 'photo': base64Encode(photo!),
+                  },
               },
             )
           : await request(
               '/auth/$path',
               body: {
                 for (final key in keys) key: read(key),
+                if (path == 'register' && photo != null)
+                  'photo': base64Encode(photo!),
                 if (path == 'resend')
                   'purpose': action == 'verify' ? 'verify' : 'reset',
               },
@@ -191,9 +256,25 @@ class _AccountFormState extends State<AccountForm> {
         : key == 'code'
         ? TextInputType.number
         : TextInputType.text,
-    obscureText: key == 'password',
+    obscureText: (key == 'password' || key == 'confirm') && !reveal,
     autocorrect: false,
-    decoration: InputDecoration(labelText: context.tr(title)),
+    decoration: InputDecoration(
+      labelText: context.tr(title),
+      suffixIcon: key == 'birthDate'
+          ? IconButton(
+              onPressed: busy
+                  ? null
+                  : () => chooseBirthday(context, fields[key]!),
+              icon: const Icon(Icons.calendar_today),
+            )
+          : key == 'password'
+          ? IconButton(
+              tooltip: context.tr(reveal ? 'Hide password' : 'Show password'),
+              onPressed: () => setState(() => reveal = !reveal),
+              icon: Icon(reveal ? Icons.visibility_off : Icons.visibility),
+            )
+          : null,
+    ),
   );
 
   @override
@@ -205,14 +286,42 @@ class _AccountFormState extends State<AccountForm> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (action == 'google')
+            if (action == 'profile') ...[
+              if (photo != null)
+                ClipOval(
+                  child: Image.memory(
+                    photo!,
+                    width: 72,
+                    height: 72,
+                    cacheWidth: 160,
+                    cacheHeight: 160,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, e, s) => const Icon(Icons.broken_image),
+                  ),
+                ),
+              OutlinedButton.icon(
+                onPressed: busy ? null : pick,
+                icon: const Icon(Icons.add_a_photo_outlined),
+                label: Text(
+                  context.tr(
+                    photo == null ? 'Photo (optional)' : 'Change photo',
+                  ),
+                ),
+              ),
+              if (photo != null)
+                TextButton(
+                  onPressed: busy ? null : () => setState(() => photo = null),
+                  child: Text(context.tr('Remove photo')),
+                ),
+            ] else if (action == 'google')
               field('proof', 'Google handoff code')
             else if (action == 'login')
               field('login', 'Username or email')
             else
               field('email', 'Email'),
-            if (action == 'register') ...[
+            if (action == 'register')
               field('username', 'Username (3–32 letters, digits or _)'),
+            if (action == 'profile') ...[
               field('firstName', 'First name'),
               field('lastName', 'Last name'),
               field('birthDate', 'Date of birth (YYYY-MM-DD)'),
@@ -220,19 +329,44 @@ class _AccountFormState extends State<AccountForm> {
             ],
             if (action == 'verify' || action == 'reset')
               field('code', 'Six-digit code'),
-            if (!['resend', 'verify', 'google'].contains(action))
+            if (!['resend', 'verify', 'google', 'profile'].contains(action))
               field(
                 'password',
                 ['link', 'login'].contains(action)
                     ? 'Password'
                     : 'Password (10+ characters)',
               ),
+            if (action == 'register' && verifier != null)
+              field('confirm', 'Confirm password'),
             const SizedBox(height: 16),
             if (message.isNotEmpty) Text(context.notice(message)),
             FilledButton(
               onPressed: busy ? null : () => submit(),
-              child: Text(context.tr(titles[action]!)),
+              child: Text(
+                context.tr(
+                  action == 'register'
+                      ? 'Continue'
+                      : action == 'profile'
+                      ? 'Save and continue'
+                      : titles[action]!,
+                ),
+              ),
             ),
+            if (action == 'profile')
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : () => setState(() {
+                        action = 'register';
+                        message = '';
+                      }),
+                child: Text(context.tr('Edit credentials')),
+              ),
+            if (action == 'register' && googleAvailable && verifier == null)
+              OutlinedButton(
+                onPressed: busy ? null : openGoogle,
+                child: Text(context.tr('Continue with Google')),
+              ),
             if (action == 'login') ...[
               if (googleAvailable)
                 OutlinedButton(

@@ -17,6 +17,7 @@ from pydantic import BaseModel, EmailStr, Field, SecretStr
 from pymysql.err import IntegrityError
 
 from .database import db, one
+from .photos import avatar
 
 router = APIRouter(prefix="/v1/auth")
 hasher = PasswordHasher()
@@ -32,6 +33,7 @@ class Registration(BaseModel):
     lastName: str = Field(min_length=1, max_length=60)
     birthDate: date
     country: str = Field(min_length=2, max_length=80)
+    photo: str | None = Field(None, max_length=2796204)
 
 
 class Credentials(BaseModel):
@@ -145,12 +147,13 @@ def register(req: Registration, *, google_subject=None):
     names = [s.strip() for s in (req.firstName, req.lastName, req.country)]
     if not all(names) or req.birthDate >= date.today() or req.birthDate.year < 1000:
         raise HTTPException(422, "Check profile fields.")
+    photo = avatar(req.photo)
     password = hasher.hash(req.password.get_secret_value())
     try:
         with db() as c:
             c.execute(
-                """INSERT INTO users(username,email,password_hash,first_name,last_name,birth_date,country,google_subject)
-                         VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",
+                """INSERT INTO users(username,email,password_hash,first_name,last_name,birth_date,country,google_subject,avatar)
+                         VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                 (
                     req.username,
                     req.email,
@@ -159,6 +162,7 @@ def register(req: Registration, *, google_subject=None):
                     req.birthDate,
                     names[2],
                     google_subject,
+                    photo,
                 ),
             )
             uid = c.lastrowid

@@ -38,7 +38,7 @@ class MySQLIntegration(TestCase):
         self.assertEqual(r.status_code, status, r.text)
         return r.json()
 
-    def register(self, tag):
+    def register(self, tag, **options):
         user = tag + self.suffix
         req = dict(
             username=user,
@@ -48,6 +48,7 @@ class MySQLIntegration(TestCase):
             password="only-in-test-123",
             birthDate="2005-03-07",
             country="Egypt",
+            **options,
         )
         self.post("auth/register", req, status=201)
         return req
@@ -252,6 +253,29 @@ class MySQLIntegration(TestCase):
                 root + "change", {"grant": grant, "password": "never-set-123"}, a, 400
             )
         self.get("me", a)
+
+    def test_signup_photo(self):
+        from io import BytesIO
+        import base64
+        from PIL import Image
+
+        stream = BytesIO()
+        Image.new("RGB", (100, 80), "blue").save(stream, "JPEG")
+        req = self.register("pic", photo=base64.b64encode(stream.getvalue()).decode())
+        h = self.verify(req)
+        photo = self.get("account", h)["photo"]
+        with Image.open(BytesIO(base64.b64decode(photo))) as image:
+            self.assertEqual((image.format, image.size), ("JPEG", (256, 256)))
+        req.update(
+            email="bad" + self.suffix + "@example.org",
+            username="bad" + self.suffix,
+            photo="invalid",
+        )
+        self.post("auth/register", req, status=422)
+        self.assertNotIn(req["email"], self.codes)
+        req.pop("photo")
+        self.post("auth/register", req, status=201)
+        self.assertIsNone(self.get("account", self.verify(req))["photo"])
 
     def test_account_details_and_photo(self):
         from io import BytesIO
