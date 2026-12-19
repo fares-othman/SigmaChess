@@ -29,6 +29,16 @@ const translations = <String, String>{
       'حسابك جاهز. العب أول مباراة أو ابحث عن صديق.',
   'Account update': 'تحديث الحساب',
   'Your password was changed.': 'تم تغيير كلمة مرورك.',
+  'Account details': 'بيانات الحساب',
+  'Username': 'اسم المستخدم',
+  'Change photo': 'تغيير الصورة',
+  'Remove photo': 'حذف الصورة',
+  'Save changes': 'حفظ التغييرات',
+  'Changes saved.': 'تم حفظ التغييرات.',
+  'Invalid profile photo.':
+      'اختر صورة JPEG أو PNG بحد أقصى ٢ ميجابايت و١٦ مليون بكسل.',
+  'Your account details were successfully updated.':
+      'تم تحديث بيانات حسابك بنجاح.',
   'Guest': 'ضيف',
   'Could not load moves. Try again.': 'تعذّر تحميل النقلات. حاول مجددًا.',
   'Return to live game': 'العودة للمباراة المباشرة',

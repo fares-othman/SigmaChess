@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'history_filters.dart';
 import 'review_bar.dart';
 import 'strings.dart';
@@ -141,6 +143,12 @@ class _HistoryPageState extends State<HistoryPage> {
                   padding: const EdgeInsets.all(12),
                   child: Column(
                     children: [
+                      if (profile!['photo'] != null)
+                        CircleAvatar(
+                          backgroundImage: MemoryImage(
+                            base64Decode(profile!['photo']),
+                          ),
+                        ),
                       Text(
                         "${profile!['username']} · ${profile!['country']}",
                         style: Theme.of(context).textTheme.titleMedium,
