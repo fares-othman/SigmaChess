@@ -11,7 +11,7 @@ import chess.engine
 from server.engine import position, move_features
 from .corpus import partition, stable_id
 
-COLUMNS = "game ply material placement centre turn gain check promotion destination cp preferred split".split()
+COLUMNS = "game ply material placement centre turn gain check promotion destination fen uci cp preferred split".split()
 
 
 def positions(data):
@@ -57,7 +57,16 @@ def rows(teacher, board, depth):
         if abs(cp) >= 90000:
             # Do not train a centipawn regressor on forced-mate distances.
             return []
-        result.append([*position(after), *features, cp, int(rank == 0)])
+        result.append(
+            [
+                *position(after),
+                *features,
+                after.fen(en_passant="fen"),
+                move.uci(),
+                cp,
+                int(rank == 0),
+            ]
+        )
     return result
 
 
