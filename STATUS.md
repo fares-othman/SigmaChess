@@ -1,6 +1,6 @@
 # Sigma Chess • 19 December 2026
 
-S53–55 merged in [PR 12](https://github.com/fares-othman/SigmaChess/pull/12). S51–52 [GM data pilot](docs/training.md) produced 474 labelled positions from 498 games. Verified 59 server tests plus live Dart and restore. Next S56–57 offline ANN and SVM assessment. No new weights deployed.
+S51–52 merged in [PR 13](https://github.com/fares-othman/SigmaChess/pull/13). S56–57 [offline results](docs/training.md) reproduced identical weights twice. The candidate models are experimental and the live engine is unchanged. 62 standard tests plus two training tests, live Dart and restore passed. Next S58–60 independent candidate search.
 
 ## Branch checkpoint
 
