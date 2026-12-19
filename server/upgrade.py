@@ -1,4 +1,4 @@
-"""Apply the two additive upgrades to an existing Sigma Chess MySQL schema."""
+"""Apply the additive upgrades to an existing Sigma Chess MySQL schema."""
 
 import logging
 from pathlib import Path
@@ -30,7 +30,7 @@ def pending(c):
                  IS_NULLABLE AS nullable, DATETIME_PRECISION AS precision_value
                  FROM information_schema.columns WHERE table_schema=DATABASE()
                  AND table_name IN ('challenges','users','games','game_seats',
-                                    'match_queue','google_handoffs')""")
+                                    'match_queue','google_handoffs','game_messages')""")
     tables = {}
     for row in c.fetchall():
         tables.setdefault(row["tbl"], {})[row["col"]] = row
@@ -64,6 +64,14 @@ def pending(c):
             )
     if not {"rated", "expires_at"}.issubset(tables["challenges"]):
         steps.append("003_direct_challenges.sql")
+    if "game_messages" not in tables:
+        steps.append("004_game_chat.sql")
+    elif not {"message_id", "game_id", "sender_id", "body", "sent_at"}.issubset(
+        tables["game_messages"]
+    ):
+        raise RuntimeError(
+            "Incompatible game_messages table. Review 004 before starting."
+        )
     return steps
 
 
@@ -107,5 +115,5 @@ if __name__ == "__main__":
     print(
         "Applied " + ", ".join(applied)
         if applied
-        else "MySQL schema is current through 003."
+        else "MySQL schema is current through 004."
     )

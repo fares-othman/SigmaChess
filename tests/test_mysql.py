@@ -84,7 +84,7 @@ class MySQLIntegration(TestCase):
                     """SELECT COUNT(*) n FROM information_schema.tables
                 WHERE table_schema=database() AND table_type='BASE TABLE'""",
                 )["n"],
-                24,
+                25,
             )
             self.assertEqual(
                 one(
