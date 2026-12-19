@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 const apiUrl = String.fromEnvironment('API_URL');
-const connected = apiUrl != '';
+// The caller owns an injected transport. The command-line smoke test uses HTTP directly.
+http.Client? transport;
+bool get connected => apiUrl.isNotEmpty || transport != null;
 String? accessToken;
 
 Future<Map<String, dynamic>> request(
@@ -19,8 +21,12 @@ Future<Map<String, dynamic>> request(
   final uri = Uri.parse('$apiUrl/v1$path');
   final response =
       await (body == null
-              ? http.get(uri, headers: headers)
-              : http.post(uri, headers: headers, body: jsonEncode(body)))
+              ? (transport?.get ?? http.get)(uri, headers: headers)
+              : (transport?.post ?? http.post)(
+                  uri,
+                  headers: headers,
+                  body: jsonEncode(body),
+                ))
           .timeout(const Duration(seconds: 20));
   final data =
       jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;

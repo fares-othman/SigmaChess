@@ -26,7 +26,11 @@ cd client
 flutter run -d chrome --web-port 8080 --dart-define=API_URL=http://127.0.0.1:8000
 ```
 
-Without API_URL the client previews the opening. For physical devices use the reachable HTTPS API origin without a trailing slash or /v1. The generated client/ directory is ignored. Edit app/ and refresh the generated copy using `python prepare_flutter.py --sync`. Session tokens live in memory. Sign in after reopening to recover an active game.
+Without API_URL, choose a play mode to preview the opening. Use the globe or Menu to switch between Arabic and English. The language follows the device on first use and can be saved independently of the signed-in account. The Friends tab currently opens private invitations by code. Puzzles, themes and subscriptions have preview pages only.
+
+To check the UI locally, run `flutter pub get`, `dart analyze` and `flutter test --no-pub` in app/ without an API_URL override. The match request tests inject an in-memory HTTP client.
+
+For physical devices use the reachable HTTPS API origin without a trailing slash or /v1. The generated client/ directory is ignored. Edit app/ and refresh the generated copy using `python prepare_flutter.py --sync`. Session tokens live in memory. Sign in after reopening to recover an active game.
 
 ### Review and test
 
