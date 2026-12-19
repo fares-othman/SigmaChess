@@ -51,7 +51,7 @@ When enabled, the app opens the browser and asks the player to copy a single-use
 
 ## Automatic schema check
 
-Before accepting HTTP or WebSocket traffic, the API checks the selected database. It verifies the foundation tables and applies missing 002 through 004 scripts in order. Both the startup hook and `python -m server.upgrade` read the same files from db/migrations/. A named MySQL lock serializes concurrent upgrades. MySQL commits DDL implicitly, so retrying after an interruption checks each column again. Once current, startup skips DDL. An unexpected schema, lock timeout or insufficient privileges stops startup.
+Before accepting HTTP or WebSocket traffic, the API checks the selected database. It verifies the foundation tables and applies missing 002 through 005 scripts in order. Both the startup hook and `python -m server.upgrade` read the same files from db/migrations/. A named MySQL lock serializes concurrent upgrades. MySQL commits DDL implicitly, so retrying after an interruption checks each column again. Once current, startup skips DDL. An unexpected schema, lock timeout or insufficient privileges stops startup.
 
 For existing databases, back up first. Run the command under a deployment identity with the needed CREATE and ALTER privileges if the runtime account is restricted. Use the usual MYSQL_* environment variables, then switch back to the normal application identity for Uvicorn. Use the default ASGI lifespan setting. External workers must be started after the deployment check.
 
@@ -60,3 +60,7 @@ Fresh installs still use server/schema.sql. Upgrade 003 adds rated and expires_a
 ### Temporary game chat (004)
 
 game_messages references the sender's seat. A game row lock serializes posting with the result transaction, which deletes that game's messages. Keep the deadline worker running to settle abandoned games. The API does not copy chat into moves, events or history. Deleting live rows does not erase database logs or existing snapshots. For operational logical backups exclude game_messages data (use --ignore-table=DATABASE.game_messages with the actual schema name and restore the empty table using 004). The checksum drill above uses synthetic data only.
+
+### Account notices (005)
+
+The upgrade adds nullable UTC created_at to notifications. Existing messages keep an unknown date. New notices are inserted in the same transaction as successful account verification or password reset. No password or verification code is saved in a notice.

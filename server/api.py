@@ -28,6 +28,7 @@ from .google_login import configure
 from .social import blocked, lock_lobby, player, relationship, router as social_router
 from .rules import CONTROLS, apply_move, material
 
+from .inbox import router as inbox_router, unread_count
 from .upgrade import upgrade
 
 
@@ -41,6 +42,7 @@ app = FastAPI(title="Sigma Chess", lifespan=lifespan)
 app.include_router(router)
 app.include_router(social_router)
 app.include_router(chat_router)
+app.include_router(inbox_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("WEB_ORIGINS", "http://localhost:8080").split(","),
@@ -332,6 +334,7 @@ def me(uid=Depends(viewer)):
             "SELECT username AS name,first_name,last_name,country FROM users WHERE user_id=%s",
             (uid,),
         )
+        p["unreadNotifications"] = unread_count(c, uid)
         p["game"] = current(c, uid)
         c.execute("SELECT category,rating FROM ratings WHERE user_id=%s", (uid,))
         p["ratings"] = {r["category"]: r["rating"] for r in c.fetchall()}

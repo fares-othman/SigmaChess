@@ -125,8 +125,46 @@ class MySQLIntegration(TestCase):
                 "token"
             ]
         }
+        notices = self.get("notifications", h)
+        self.assertEqual(notices["unread"], 2)
+        self.assertEqual(notices["items"][0]["body"], "Your password was changed.")
         self.post("auth/logout", {}, h)
         self.get("me", h, 401)
+
+    def test_system_inbox_scope_and_pagination(self):
+        a, b = self.account("ia"), self.account("ib")
+        self.get("notifications", None, 401)
+        first = self.get("notifications", a)
+        self.assertEqual(first["unread"], 1)
+        welcome = first["items"][0]
+        self.assertEqual(welcome["title"], "Welcome to Sigma Chess")
+        self.assertTrue(welcome["created_at"])
+        self.assertIsNone(welcome["read_at"])
+        path = f"notifications/{welcome['id']}/read"
+        self.post(path, {}, b, 404)
+        self.assertEqual(self.get("me", a)["unreadNotifications"], 1)
+        for _ in range(2):
+            self.post(path, {}, a)
+        self.assertEqual(self.get("me", a)["unreadNotifications"], 0)
+        self.assertEqual(self.get("me", b)["unreadNotifications"], 1)
+        with db() as c:
+            c.executemany(
+                """INSERT INTO notifications(user_id,title,body,created_at)
+                   SELECT user_id,'Account update',%s,NOW(3) FROM notifications
+                   WHERE notification_id=%s""",
+                [(str(i), welcome["id"]) for i in range(21)],
+            )
+        page = self.get("notifications", a)
+        self.assertEqual(len(page["items"]), 20)
+        self.assertEqual(page["unread"], 21)
+        self.assertTrue(page["more"])
+        before = page["items"][-1]["id"]
+        older = self.get(f"notifications?before={before}", a)
+        self.assertFalse(older["more"])
+        self.assertEqual(len(older["items"]), 2)
+        self.assertTrue(older["items"][-1]["read_at"])
+        self.assertEqual(len(self.get("notifications", b)["items"]), 1)
+        self.get("notifications?before=0", a, 422)
 
     def test_match(self):
         a, b, x = [self.account(t) for t in "abx"]

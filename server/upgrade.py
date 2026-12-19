@@ -22,6 +22,7 @@ BASE = {
     "games": {"game_id", "state"},
     "game_seats": {"game_id", "user_id"},
     "match_queue": {"user_id"},
+    "notifications": {"user_id", "notification_id", "title", "body", "read_at"},
 }
 
 
@@ -30,7 +31,7 @@ def pending(c):
                  IS_NULLABLE AS nullable, DATETIME_PRECISION AS precision_value
                  FROM information_schema.columns WHERE table_schema=DATABASE()
                  AND table_name IN ('challenges','users','games','game_seats',
-                                    'match_queue','google_handoffs','game_messages')""")
+                                    'match_queue','google_handoffs','game_messages','notifications')""")
     tables = {}
     for row in c.fetchall():
         tables.setdefault(row["tbl"], {})[row["col"]] = row
@@ -71,6 +72,13 @@ def pending(c):
     ):
         raise RuntimeError(
             "Incompatible game_messages table. Review 004 before starting."
+        )
+    stamp = tables["notifications"].get("created_at")
+    if not stamp:
+        steps.append("005_notification_time.sql")
+    elif stamp["kind"] != "datetime" or stamp["precision_value"] != 3:
+        raise RuntimeError(
+            "Incompatible notifications.created_at. Review 005 before starting."
         )
     return steps
 
@@ -115,5 +123,5 @@ if __name__ == "__main__":
     print(
         "Applied " + ", ".join(applied)
         if applied
-        else "MySQL schema is current through 004."
+        else "MySQL schema is current through 005."
     )
