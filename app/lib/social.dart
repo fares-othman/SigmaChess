@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'chat.dart';
 import 'config.dart';
 import 'strings.dart';
 
@@ -212,6 +213,32 @@ class _FriendsPanelState extends State<FriendsPanel> {
                     icon: const Icon(Icons.bolt),
                     label: Text(tr('Challenge')),
                   ),
+                if (group == 'friends')
+                  TextButton.icon(
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: Text(
+                      tr('Message') +
+                          ((row['unread'] ?? 0) > 0
+                              ? " (${row['unread']})"
+                              : ''),
+                    ),
+                    onPressed: busy
+                        ? null
+                        : () async {
+                            final names = [
+                              for (final f in data['friends'])
+                                f['username'] as String,
+                            ];
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    ChatPage(user: user, friends: names),
+                              ),
+                            );
+                            if (mounted) await refresh();
+                          },
+                  ),
                 for (final a in options)
                   TextButton(
                     onPressed: busy ? null : () => act(user, a),
@@ -307,7 +334,14 @@ class _FriendsPanelState extends State<FriendsPanel> {
           Text(tr('Challenges'), style: Theme.of(context).textTheme.titleLarge),
           for (final row in data['challenges']) invitation(row),
         ],
-        if (query.isNotEmpty && !fetching && data['matches']?.isEmpty == true)
+        if (query.isNotEmpty &&
+            !fetching &&
+            data['matches']?.isEmpty == true &&
+            !(data['friends'] as List? ?? []).any(
+              (f) => f['username'].toString().toLowerCase().contains(
+                query.toLowerCase(),
+              ),
+            ))
           Text(tr('No new players found.')),
         for (final group in groups.keys)
           if ((data[group] as List?)?.isNotEmpty == true) ...[
@@ -316,7 +350,12 @@ class _FriendsPanelState extends State<FriendsPanel> {
               tr(groups[group]!),
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            for (final row in data[group]) person(group, row),
+            for (final row in data[group])
+              if (group != 'friends' ||
+                  row['username'].toString().toLowerCase().contains(
+                    query.toLowerCase(),
+                  ))
+                person(group, row),
           ],
       ],
     );
