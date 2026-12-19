@@ -1,9 +1,10 @@
 # Sigma Chess • 19 December 2026
 
-[PR 3](https://github.com/fares-othman/SigmaChess/pull/3) merged at 24d14fd. S36–S38 are on fares/friends-challenges. Apply db/migrations/003_direct_challenges.sql before upgrading an existing server. The migration was tested twice against a disposable MySQL schema.
+[PR 4](https://github.com/fares-othman/SigmaChess/pull/4) merged at bbe22c0. See the [Arabic design audit](docs/design-audit-ar.md) for the current requirement gaps. API startup checks and applies missing 002 and 003 upgrades on supported existing MySQL installations. Restricted production accounts use the deployment command in docs/mysql.md.
 
 ## Branch checkpoint
 
+- Verified four startup tests on disposable MySQL 8.4.13 schemas. Also booted the pre-PR-4 schema, ran live HTTP and WebSocket tests and repeated the check as a restricted user. No production database was connected.
 - S36–S38 implemented. Find players, manage requests, remove friends, block or unblock, submit reports and challenge friends. Incoming direct invitations refresh on the Friends tab every five seconds. The sender plays White. Invitations expire after five minutes.
 - S41–S45 implemented. Browse with arrows or select a move. Hold left for the start and right for the latest position. The live clock continues, and the board stays read-only until returning to the live position. Saved replay supports switching sides.
 - My Games → Filter games supports an exact verified username, speed, mode, rating status and outcome. A profile contains only username, country and six ratings. Head-to-head totals are scoped to the signed-in player's games. Blocked accounts cannot look up one another.
