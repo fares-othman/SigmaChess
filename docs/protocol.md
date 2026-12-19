@@ -29,3 +29,9 @@ Connect to /v1/games/{id}/live using WSS in deployment. Allowed browser origins 
 The initial service queries MySQL versions every half second per connection. It does not yet publish a separate event stream or guarantee replay of each intermediate event. Reconnection reads the latest committed position. GET /games/{id}/moves returns the initial FEN and all persisted positions, including SAN and UCI. GET /me/history returns up to 20 completed matches and a next cursor for ?before=.
 
 Run python -m tests.live_smoke against a disposable MySQL _test database after resolving Flutter dependencies. It launches Uvicorn on loopback, seeds two temporary accounts and runs app/tool/live_smoke.dart with tokens passed through stdin. It needs no live email service.
+
+### Private history and player lookup
+
+GET /v1/me/history accepts optional speed (Rapid, Blitz, Bullet), mode (friend, random, local, ai), rated (true or false), outcome (win, loss, draw), opponent (exact account username) and before (exclusive event ID). Use the same filters for subsequent pages. Outcomes are from the authenticated player's seat. Shared-board nicknames never match a username filter.
+
+With opponent, the reply includes profile (username, country, ratings) and record (win, draw, loss) for the viewer against that account. The record respects speed, mode and rated filters across all pages regardless of outcome. Unverified, unknown or mutually blocked accounts return the same 404. A profile query never grants access to another player's private game history.

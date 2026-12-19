@@ -26,7 +26,8 @@ class LiveGame {
   }
 
   Future<void> follow(Map<String, dynamic>? game) async {
-    if (game == null ||
+    if (apiUrl.isEmpty ||
+        game == null ||
         !['waiting', 'playing'].contains(game['state']) ||
         accessToken == null) {
       close();

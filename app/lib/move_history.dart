@@ -3,9 +3,39 @@ import 'strings.dart';
 import 'package:material_ui/material_ui.dart';
 
 class MoveHistory extends StatelessWidget {
-  const MoveHistory({super.key, required this.moves});
+  const MoveHistory({
+    super.key,
+    required this.moves,
+    this.highlight,
+    this.onPick,
+  });
 
   final List<String> moves;
+  final int? highlight;
+  final ValueChanged<int>? onPick;
+  Widget cell(BuildContext context, int index) {
+    if (index >= moves.length) return const SizedBox.shrink();
+    final ply = index + 1;
+    final label = Text(
+      _formatMove(context, moves[index]),
+      textDirection: TextDirection.ltr,
+    );
+    if (onPick == null && highlight == null) return label;
+    return Semantics(
+      selected: highlight == ply,
+      child: TextButton(
+        key: ValueKey('ply-$ply'),
+        style: TextButton.styleFrom(
+          backgroundColor: highlight == ply
+              ? Theme.of(context).colorScheme.primaryContainer
+              : null,
+          alignment: Alignment.centerLeft,
+        ),
+        onPressed: onPick == null ? null : () => onPick!(ply),
+        child: label,
+      ),
+    );
+  }
 
   String _formatMove(BuildContext context, String uci) {
     final from = uci.substring(0, 2);
@@ -44,16 +74,8 @@ class MoveHistory extends StatelessWidget {
               TableRow(
                 children: [
                   Text('${i ~/ 2 + 1}'),
-                  Text(
-                    _formatMove(context, moves[i]),
-                    textDirection: TextDirection.ltr,
-                  ),
-                  Text(
-                    i + 1 < moves.length
-                        ? _formatMove(context, moves[i + 1])
-                        : '',
-                    textDirection: TextDirection.ltr,
-                  ),
+                  cell(context, i),
+                  cell(context, i + 1),
                 ],
               ),
           ],
