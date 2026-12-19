@@ -35,7 +35,7 @@ class UpgradeTest(unittest.TestCase):
             for name, cols in {
                 "users": "username VARCHAR(32),user_id BIGINT",
                 "games": "game_id CHAR(36),state VARCHAR(16)",
-                "game_seats": "game_id CHAR(36),user_id BIGINT",
+                "game_seats": "game_id CHAR(36),user_id BIGINT,UNIQUE(game_id,user_id)",
                 "match_queue": "user_id BIGINT",
                 "challenges": "challenge_id BIGINT,sender_id BIGINT,recipient_id BIGINT,time_control_id BIGINT,status VARCHAR(20),game_id CHAR(36)",
             }.items():
@@ -71,7 +71,15 @@ class UpgradeTest(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=2) as pool:
             applied = list(pool.map(lambda _: upgrade(), range(2)))
         self.assertCountEqual(
-            applied, [[], ["002_google_handoff.sql", "003_direct_challenges.sql"]]
+            applied,
+            [
+                [],
+                [
+                    "002_google_handoff.sql",
+                    "003_direct_challenges.sql",
+                    "004_game_chat.sql",
+                ],
+            ],
         )
         with db() as c:
             self.assertEqual(one(c, "SELECT rated FROM challenges")["rated"], 1)

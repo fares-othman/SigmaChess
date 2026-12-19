@@ -65,7 +65,8 @@ class _ChatPageState extends State<ChatPage> {
 }
 
 class ChatThread extends StatefulWidget {
-  const ChatThread({super.key, required this.path});
+  const ChatThread({super.key, required this.path, this.temporary = false});
+  final bool temporary;
   final String path;
   @override
   State<ChatThread> createState() => _ChatThreadState();
@@ -155,7 +156,7 @@ class _ChatThreadState extends State<ChatThread> {
         error = '';
       });
       // Acknowledge only incoming rows actually loaded in this active conversation.
-      if (active) {
+      if (active && !widget.temporary) {
         final unread = rows
             .where((r) => !r['mine'] && r['read_at'] == null)
             .take(40)
@@ -231,7 +232,8 @@ class _ChatThreadState extends State<ChatThread> {
             Text(
               [
                 if (time != null) TimeOfDay.fromDateTime(time).format(context),
-                if (mine) context.tr(row['read_at'] == null ? 'Sent' : 'Read'),
+                if (mine && !widget.temporary)
+                  context.tr(row['read_at'] == null ? 'Sent' : 'Read'),
               ].join(' · '),
               style: TextStyle(color: mine ? cream : pine, fontSize: 12),
             ),

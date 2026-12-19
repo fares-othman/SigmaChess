@@ -11,8 +11,8 @@ def verify():
         c.execute("""SELECT table_name AS name FROM information_schema.tables
                      WHERE table_schema=database() AND table_type='BASE TABLE'""")
         tables = c.fetchall()
-        if len(tables) != 24:
-            raise RuntimeError("Expected 24 source tables")
+        if len(tables) != 25:
+            raise RuntimeError("Expected 25 source tables")
         for table in tables:
             name = table["name"].replace("`", "``")
             c.execute(
@@ -33,7 +33,7 @@ def verify():
                 )["n"]
                 if count != num:
                     raise RuntimeError(f"Expected {num} {what} in {schema}")
-        print("Restore OK. 24 matching checksums, 10 views, 4 triggers.")
+        print("Restore OK. 25 matching checksums, 10 views, 4 triggers.")
 
 
 if __name__ == "__main__":

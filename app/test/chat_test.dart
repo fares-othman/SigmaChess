@@ -8,6 +8,45 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  testWidgets('Game chat never sends receipts and clears on timeout', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    api.transport = MockClient((r) async {
+      calls.add(r.method + ' ' + r.url.path);
+      return calls.length == 1
+          ? http.Response(
+              jsonEncode({
+                'items': [
+                  {'id': 1, 'mine': false, 'body': 'temporary'},
+                  {'id': 2, 'mine': true, 'body': 'reply'},
+                ],
+              }),
+              200,
+            )
+          : http.Response('{"detail":"Game chat ended."}', 410);
+    });
+    addTearDown(() {
+      api.transport?.close();
+      api.transport = null;
+    });
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ChatThread(path: '/games/id/chat', temporary: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('temporary'), findsOneWidget);
+    expect(find.text('Sent'), findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(calls, ['GET /v1/games/id/chat', 'GET /v1/games/id/chat']);
+    expect(find.text('temporary'), findsNothing);
+    expect(find.byIcon(Icons.send), findsNothing);
+  });
+
   for (final lang in ['ar', 'en']) {
     testWidgets('Chat receipts, retry and revoked access $lang', (
       tester,

@@ -49,3 +49,7 @@ Authenticated current friends only. Removing a friendship or blocking a player r
 - GET /v1/messages/{username} returns up to 40 items oldest first, more and seen (latest 40 read outgoing IDs). Use before or after with a positive exclusive message ID. Omit both for the newest page.
 - POST to the same path with body (1–1000 characters, trimmed, nonblank) returns the new id.
 - POST /v1/messages/{username}/read with ids (1–40) only acknowledges incoming messages from that friend. Friends list rows include unread. Active threads poll every three seconds and acknowledge loaded incoming messages.
+
+### Temporary match messages (S47)
+
+GET /v1/games/{gid}/chat uses the same before/after paging as friend conversations. POST accepts a body with the same limits. Only seated accounts in active random and friend matches can use this thread. There are no receipts. Nonparticipants receive 404, blocked pairs and nonhuman modes receive 403, and a finished match returns 410. A timeout discovered by a chat request commits the game result and purges the thread before returning 410.

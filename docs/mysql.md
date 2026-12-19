@@ -41,7 +41,7 @@ The last step compares every base table by extended checksum and counts views an
 
 ## Optional Google sign-in
 
-The schema now has 24 tables. google_handoffs is the fourth operational table. It binds the browser confirmation code to the initiating app instance. The API stores the code hash, verified address, subject and expiry for the handoff. It deletes the row on successful exchange and clears expired rows on new callbacks. Provider tokens are not stored.
+The schema now has 25 tables. google_handoffs is the fourth operational table. It binds the browser confirmation code to the initiating app instance. The API stores the code hash, verified address, subject and expiry for the handoff. It deletes the row on successful exchange and clears expired rows on new callbacks. Provider tokens are not stored.
 
 For an older 23-table installation, the upgrade runner first applies db/migrations/002_google_handoff.sql. This additive migration is safe to repeat. New installations already include it. To roll the service back, disable Google and use the previous MySQL build while leaving the extra table intact.
 
@@ -51,8 +51,12 @@ When enabled, the app opens the browser and asks the player to copy a single-use
 
 ## Automatic schema check
 
-Before accepting HTTP or WebSocket traffic, the API checks the selected database. It verifies the foundation tables and applies missing 002 and 003 scripts in order. Both the startup hook and `python -m server.upgrade` read the same files from db/migrations/. A named MySQL lock serializes concurrent upgrades. MySQL commits DDL implicitly, so retrying after an interruption checks each column again. Once current, startup skips DDL. An unexpected schema, lock timeout or insufficient privileges stops startup.
+Before accepting HTTP or WebSocket traffic, the API checks the selected database. It verifies the foundation tables and applies missing 002 through 004 scripts in order. Both the startup hook and `python -m server.upgrade` read the same files from db/migrations/. A named MySQL lock serializes concurrent upgrades. MySQL commits DDL implicitly, so retrying after an interruption checks each column again. Once current, startup skips DDL. An unexpected schema, lock timeout or insufficient privileges stops startup.
 
 For existing databases, back up first. Run the command under a deployment identity with the needed CREATE and ALTER privileges if the runtime account is restricted. Use the usual MYSQL_* environment variables, then switch back to the normal application identity for Uvicorn. Use the default ASGI lifespan setting. External workers must be started after the deployment check.
 
 Fresh installs still use server/schema.sql. Upgrade 003 adds rated and expires_at to challenges. Existing rows without expiration become ineligible at upgrade. Keep sessions in UTC. Leave additive columns in place if rolling back application code.
+
+### Temporary game chat (004)
+
+game_messages references the sender's seat. A game row lock serializes posting with the result transaction, which deletes that game's messages. Keep the deadline worker running to settle abandoned games. The API does not copy chat into moves, events or history. Deleting live rows does not erase database logs or existing snapshots. For operational logical backups exclude game_messages data (use --ignore-table=DATABASE.game_messages with the actual schema name and restore the empty table using 004). The checksum drill above uses synthetic data only.

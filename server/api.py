@@ -13,14 +13,14 @@ from uuid import UUID, uuid4
 import chess
 from fastapi import WebSocket, WebSocketDisconnect
 from starlette.concurrency import run_in_threadpool
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from .auth import digest, router, viewer
-from .chat import router as chat_router
+from .chat import Message, router as chat_router
 from .contracts import MoveCommand
 from .database import db, one
 from .engine import Engine
@@ -198,6 +198,7 @@ def finish(c, g, seats, result, reason, stamp):
                  WHERE game_id=%s""",
         (result, reason, stamp, g["version"], g["game_id"]),
     )
+    c.execute("DELETE FROM game_messages WHERE game_id=%s", (g["game_id"],))
     if g["rated"]:
         group = category(g)
         before = {}
@@ -515,6 +516,59 @@ def start(req: Start, uid=Depends(viewer)):
         activate(c, gid, idx, rated, white, black, req.mode, req.guest)
     # Release the lobby lock before the engine thinks.
     return read_game(UUID(gid), uid)
+
+
+def game_thread(gid, uid, before=None, after=None, body=None):
+    if before and after:
+        raise HTTPException(422, "Use one cursor.")
+    with db() as c:
+        # Serialize sends with finish() so they cannot recreate an ended thread.
+        g, seats, board = load(c, str(gid), uid)
+        if g["mode"] not in ("friend", "random"):
+            raise HTTPException(403, "Chat unavailable.")
+        if expire(c, g, seats, board, now(c)) or g["state"] != "playing":
+            # Return normally to commit the timeout, rating and message deletion.
+            return JSONResponse({"detail": "Game chat ended."}, status_code=410)
+        if blocked(c, seats["white"]["user_id"], seats["black"]["user_id"]):
+            raise HTTPException(403, "Chat unavailable.")
+        if body is not None:
+            c.execute(
+                """INSERT INTO game_messages(game_id,sender_id,body,sent_at)
+                         VALUES(%s,%s,%s,NOW(3))""",
+                (str(gid), uid, body),
+            )
+            return {"id": c.lastrowid}
+        order = "ASC" if after else "DESC"
+        c.execute(
+            """SELECT message_id AS id,body,sender_id,sent_at FROM game_messages
+            WHERE game_id=%s AND (%s IS NULL OR message_id<%s) AND message_id>%s
+            ORDER BY message_id """
+            + order
+            + " LIMIT 41",
+            (str(gid), before, before, after or 0),
+        )
+        rows = c.fetchall()
+        items = list(rows[:40])
+        if not after:
+            items.reverse()
+        for item in items:
+            item["mine"] = item.pop("sender_id") == uid
+        return {"items": items, "more": len(rows) > 40}
+
+
+@app.get("/v1/games/{gid}/chat")
+def read_game_chat(
+    gid: UUID,
+    before: int | None = Query(None, gt=0),
+    after: int | None = Query(None, gt=0),
+    uid=Depends(viewer),
+):
+    return game_thread(gid, uid, before, after)
+
+
+@app.post("/v1/games/{gid}/chat")
+def write_game_chat(gid: UUID, req: Message, uid=Depends(viewer)):
+    return game_thread(gid, uid, body=req.content())
 
 
 @app.get("/games/{gid}")
