@@ -1,3 +1,6 @@
+import 'package:chess_studio/move_history.dart';
+import 'package:chess_studio/strings.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:chess_studio/main.dart' as app;
 import 'package:chess_studio/clock.dart';
 import 'package:chess_studio/captures.dart';
@@ -6,6 +9,28 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('Language persists and Arabic account validation is readable', (
+    tester,
+  ) async {
+    await app.main();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('العربية'));
+    await tester.pumpAndSettle();
+    expect((await SharedPreferences.getInstance()).getString('language'), 'ar');
+    await tester.pumpWidget(const SizedBox());
+    await app.main();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تسجيل الدخول'));
+    await tester.pumpAndSettle();
+    expect(
+      Directionality.of(tester.element(find.byType(AlertDialog))),
+      TextDirection.rtl,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
+    await tester.pumpAndSettle();
+    expect(find.text('أكمل جميع الحقول.'), findsOneWidget);
+  });
   for (final size in [const Size(360, 800), const Size(1440, 900)]) {
     testWidgets('Preview and account form at $size', (tester) async {
       tester.view.physicalSize = size;
@@ -13,6 +38,8 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await app.main();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sigma'));
       await tester.pumpAndSettle();
       expect(find.byType(ChessBoard), findsOneWidget);
       expect(find.text('Sigma Chess'), findsOneWidget);
@@ -38,28 +65,57 @@ void main() {
   testWidgets('Board reports algebraic squares for either orientation', (
     tester,
   ) async {
-    for (final flip in [false, true]) {
-      String? picked;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Center(
-            child: SizedBox.square(
-              dimension: 320,
-              child: ChessBoard(
-                fen: startFen,
-                flipped: flip,
-                onSquare: (s) => picked = s,
+    for (final language in ['ar', 'en']) {
+      for (final flip in [false, true]) {
+        String? picked;
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: Locale(language),
+            supportedLocales: const [Locale('en'), Locale('ar')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: Center(
+              child: SizedBox.square(
+                dimension: 320,
+                child: ChessBoard(
+                  fen: startFen,
+                  flipped: flip,
+                  onSquare: (s) => picked = s,
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tapAt(
-        tester.getTopLeft(find.byType(ChessBoard)) + const Offset(20, 20),
-      );
-      expect(picked, flip ? 'h1' : 'a8');
+        );
+        await tester.pumpAndSettle();
+        await tester.tapAt(
+          tester.getTopLeft(find.byType(ChessBoard)) + const Offset(20, 20),
+        );
+        expect(picked, flip ? 'h1' : 'a8');
+      }
     }
+  });
+  testWidgets('Arabic notation and safe API notices', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        supportedLocales: [Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: Scaffold(body: MoveHistory(moves: ['e7e8q', 'a2a1n'])),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final c = tester.element(find.byType(MoveHistory));
+    expect(c.arabic, isTrue);
+    expect(c.notice('Exception: Illegal move.'), 'نقلة غير قانونية.');
+    expect(
+      c.notice('Exception: https://private.invalid'),
+      'تعذّر إتمام الطلب. حاول مجددًا.',
+    );
+    expect(c.outcome('checkmate'), 'كش مات');
+    expect(find.text('e7 e8 · وزير'), findsOneWidget);
+    expect(find.text('a2 a1 · حصان'), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('الأبيض')).dx,
+      lessThan(tester.getCenter(find.text('الأسود')).dx),
+    );
   });
   test('Clock keeps fractional increments and clamps expired time', () {
     expect(formatClock(120000), '02:00');

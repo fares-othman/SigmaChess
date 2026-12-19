@@ -12,3 +12,4 @@ build/
 *.p12
 *-backup.sql
 .ruff_cache/
+.flutter-plugins-dependencies

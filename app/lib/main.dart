@@ -1,3 +1,9 @@
+import 'navigation.dart';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'strings.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -18,26 +24,61 @@ import 'config.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  runApp(
-    MaterialApp(
-      title: 'Sigma Chess',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: paper,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: pine,
-          primary: pine,
-          surface: paper,
-        ),
+  SharedPreferences? settings;
+  try {
+    settings = await SharedPreferences.getInstance();
+  } catch (_) {
+    // Storage may be unavailable in a private browser window.
+  }
+  runApp(SigmaApp(settings: settings));
+}
+
+class SigmaApp extends StatefulWidget {
+  const SigmaApp({super.key, this.settings});
+  final SharedPreferences? settings;
+  @override
+  State<SigmaApp> createState() => _SigmaAppState();
+}
+
+class _SigmaAppState extends State<SigmaApp> {
+  late Locale? locale = switch (widget.settings?.getString('language')) {
+    'ar' => const Locale('ar'),
+    'en' => const Locale('en'),
+    _ => null,
+  };
+
+  Future<void> changeLanguage(String code) async {
+    setState(() => locale = Locale(code));
+    try {
+      await widget.settings?.setString('language', code);
+    } catch (_) {
+      // Keep the selected language for this session.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    locale: locale,
+    supportedLocales: const [Locale('en'), Locale('ar')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    title: 'Sigma Chess',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      useMaterial3: true,
+      scaffoldBackgroundColor: paper,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: pine,
+        primary: pine,
+        surface: paper,
       ),
-      home: const Studio(),
     ),
+    home: Studio(onLanguage: changeLanguage),
   );
 }
 
 class Studio extends StatefulWidget {
-  const Studio({super.key});
+  const Studio({super.key, required this.onLanguage});
+  final ValueChanged<String> onLanguage;
   @override
   State<Studio> createState() => _StudioState();
 }
@@ -72,11 +113,32 @@ class _StudioState extends State<Studio> {
     if (fresh['state'] == 'finished') live.close();
   }
 
+  Section section = Section.play;
+  bool setup = false;
+  String? upcoming;
+  void navigate(Section next) {
+    if (working || game != null) return;
+    setState(() {
+      if (next == Section.play && section == Section.play) setup = false;
+      section = next;
+      upcoming = null;
+    });
+  }
+
+  void choose(String key) {
+    setState(() {
+      if (key != mode) rated = key == 'random';
+      mode = key;
+      setup = true;
+      section = Section.play;
+    });
+  }
+
   int? uid;
   String control = '10+5';
-  bool rated = true;
+  bool rated = false;
   List<String> controls = [];
-  final guest = TextEditingController(text: 'Guest');
+  final guest = TextEditingController();
   final random = Random.secure();
   final code = TextEditingController();
 
@@ -118,6 +180,12 @@ class _StudioState extends State<Studio> {
     live.close();
     deferred = null;
     accessToken = null;
+    code.clear();
+    guest.clear();
+    ratings = {};
+    section = Section.play;
+    upcoming = null;
+    setup = false;
     epoch++;
     setState(() {
       uid = null;
@@ -242,6 +310,7 @@ class _StudioState extends State<Studio> {
   }
 
   Future<void> start({bool join = false}) async {
+    if (working || game != null) return;
     if (uid == null) {
       await account();
       return;
@@ -251,14 +320,22 @@ class _StudioState extends State<Studio> {
       return;
     }
     if (controls.isEmpty) {
+      final stamp = epoch;
+      setState(() => working = true);
       await loadControls();
-      if (!mounted || controls.isEmpty) return;
+      if (!mounted || stamp != epoch) return;
+      setState(() => working = false);
+      if (controls.isEmpty || game != null) return;
     }
     await update('/games', {
       'mode': mode,
       'timeControl': control,
       'rated': rated,
-      'guest': mode == 'local' ? guest.text : 'Guest',
+      'guest': mode == 'local'
+          ? (guest.text.trim().isEmpty
+                ? context.tr('Guest')
+                : guest.text.trim())
+          : 'Guest',
       'code': join ? code.text.trim() : '',
     });
   }
@@ -282,18 +359,20 @@ class _StudioState extends State<Studio> {
       move = await showDialog<String>(
         context: context,
         builder: (c) => SimpleDialog(
-          title: const Text('Promote pawn'),
+          title: Text(context.tr('Promote pawn')),
           children: [
             for (final m in candidates)
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(c, m),
                 child: Text(
-                  {
-                    'q': 'Queen',
-                    'r': 'Rook',
-                    'b': 'Bishop',
-                    'n': 'Knight',
-                  }[m[4]]!,
+                  context.tr(
+                    {
+                      'q': 'Queen',
+                      'r': 'Rook',
+                      'b': 'Bishop',
+                      'n': 'Knight',
+                    }[m[4]]!,
+                  ),
                 ),
               ),
           ],
@@ -323,7 +402,7 @@ class _StudioState extends State<Studio> {
       final outcome = await showDialog<String>(
         context: context,
         builder: (c) => SimpleDialog(
-          title: const Text('End shared game'),
+          title: Text(context.tr('End shared game')),
           children: [
             for (final entry in {
               'white-resigns': 'White resigns',
@@ -332,11 +411,11 @@ class _StudioState extends State<Studio> {
             }.entries)
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(c, entry.key),
-                child: Text(entry.value),
+                child: Text(context.tr(entry.value)),
               ),
             SimpleDialogOption(
               onPressed: () => Navigator.pop(c),
-              child: const Text('Keep playing'),
+              child: Text(context.tr('Keep playing')),
             ),
           ],
         ),
@@ -349,16 +428,18 @@ class _StudioState extends State<Studio> {
       context: context,
       builder: (c) => AlertDialog(
         title: Text(
-          waiting ? 'Cancel search or invitation?' : 'Resign this game?',
+          context.tr(
+            waiting ? 'Cancel search or invitation?' : 'Resign this game?',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Keep playing'),
+            child: Text(context.tr('Keep playing')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Confirm'),
+            child: Text(context.tr('Confirm')),
           ),
         ],
       ),
@@ -399,7 +480,7 @@ class _StudioState extends State<Studio> {
           ),
         ),
         Text(
-          dark ? 'Black' : 'White',
+          context.tr(dark ? 'Black' : 'White'),
           style: const TextStyle(color: Color(0xff516c61)),
         ),
         if (game?['whiteMs'] != null) PlayerClock(snapshot: game!, black: dark),
@@ -413,8 +494,10 @@ class _StudioState extends State<Studio> {
             ? studyMoves.take(step).toList()
             : List<String>.from(g['moves']);
     final flipped = g != null && g['myWhite'] == false;
-    final white = g?['white'] as String? ?? 'White pieces',
-        black = g?['black'] as String? ?? 'Black pieces';
+    final white = g?['white'] as String? ?? context.tr('White pieces'),
+        black = g?['state'] == 'waiting'
+            ? context.tr('Opponent')
+            : g?['black'] as String? ?? context.tr('Black pieces');
     final targets = selected.isEmpty
         ? <String>{}
         : List<String>.from(g?['legal'] ?? [])
@@ -437,16 +520,17 @@ class _StudioState extends State<Studio> {
         player(flipped ? black : white, flipped),
         if (g == null)
           Row(
+            textDirection: TextDirection.ltr,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Flexible(child: Text('Ruy López · Opening preview')),
+              Flexible(child: Text(context.tr('Ruy López · Opening preview'))),
               IconButton(
-                tooltip: 'Previous move',
+                tooltip: context.tr('Previous move'),
                 onPressed: step == 0 ? null : () => setState(() => step--),
                 icon: const Icon(Icons.chevron_left),
               ),
               IconButton(
-                tooltip: 'Next move',
+                tooltip: context.tr('Next move'),
                 onPressed: step == 5 ? null : () => setState(() => step++),
                 icon: const Icon(Icons.chevron_right),
               ),
@@ -456,67 +540,30 @@ class _StudioState extends State<Studio> {
     );
   }
 
-  Widget modes() {
-    const labels = {
-      'random': 'Random opponent',
-      'friend': 'Challenge a friend',
-      'ai': 'Sigma',
-      'local': 'Shared board',
-    };
-    const details = {
-      'random': 'Online matchmaking',
-      'friend': 'Private invitation',
-      'ai': 'Play the engine',
-      'local': 'Two players on one device',
-    };
-    const icons = {
-      'random': Icons.shuffle,
-      'friend': Icons.people_outline,
-      'ai': Icons.memory,
-      'local': Icons.groups_outlined,
-    };
+  Widget setupPanel() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'New game',
-          style: TextStyle(fontSize: 29, fontFamily: 'serif', color: pine),
-        ),
-        const SizedBox(height: 18),
-        for (final key in labels.keys)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 9),
-            child: Material(
-              color: mode == key ? pine : Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              child: ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(
-                    color: mode == key ? pine : const Color(0xffd4dcd3),
-                  ),
-                ),
-                onTap: () => setState(() {
-                  mode = key;
-                  rated = key == 'random';
-                }),
-                textColor: mode == key ? Colors.white : pine,
-                iconColor: mode == key ? cream : pine,
-                leading: Icon(icons[key]),
-                title: Text(labels[key]!),
-                subtitle: Text(
-                  details[key]!,
-                  style: TextStyle(color: mode == key ? cream : Colors.black54),
-                ),
-                trailing: Icon(
-                  mode == key
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_off,
-                  size: 18,
+        Row(
+          children: [
+            IconButton(
+              tooltip: context.tr('Back to play'),
+              icon: const Icon(Icons.arrow_back),
+              onPressed: working ? null : () => navigate(Section.play),
+            ),
+            Expanded(
+              child: Text(
+                context.tr(modes[mode]!.$1),
+                style: const TextStyle(
+                  fontSize: 23,
+                  fontFamily: 'serif',
+                  color: pine,
                 ),
               ),
             ),
-          ),
+          ],
+        ),
+        const SizedBox(height: 14),
         if (controls.isNotEmpty)
           DropdownButton<String>(
             isExpanded: true,
@@ -526,11 +573,12 @@ class _StudioState extends State<Studio> {
                 DropdownMenuItem(
                   value: item,
                   child: Text(
-                    '${item.startsWith('1')
+                    '${context.tr(item.startsWith('1')
                         ? 'Rapid'
                         : item.startsWith('2')
                         ? 'Bullet'
-                        : 'Blitz'}  ·  $item',
+                        : 'Blitz')}  ·  $item',
+                    textDirection: TextDirection.ltr,
                   ),
                 ),
             ],
@@ -541,41 +589,49 @@ class _StudioState extends State<Studio> {
         if (connected && controls.isEmpty)
           TextButton(
             onPressed: loadControls,
-            child: const Text('Reload clocks'),
+            child: Text(context.tr('Reload clocks')),
           ),
         if (mode == 'local')
           TextField(
             controller: guest,
+            enabled: !working,
             maxLength: 60,
-            decoration: const InputDecoration(labelText: 'Black player'),
+            decoration: InputDecoration(
+              labelText: context.tr('Black player'),
+              hintText: context.tr('Guest'),
+            ),
           )
         else
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Rated'),
+            title: Text(context.tr('Rated')),
             value: rated,
-            onChanged: (v) => setState(() => rated = v),
+            onChanged: working ? null : (v) => setState(() => rated = v),
           ),
         const SizedBox(height: 7),
         FilledButton(
           onPressed: working ? null : () => start(),
           child: Text(
-            {
-              'ai': 'Play Sigma',
-              'local': 'Start shared game',
-              'friend': 'Create invitation',
-              'random': 'Find opponent',
-            }[mode]!,
+            context.tr(
+              {
+                'ai': 'Play Sigma',
+                'local': 'Start shared game',
+                'friend': 'Create invitation',
+                'random': 'Find opponent',
+              }[mode]!,
+            ),
           ),
         ),
         if (mode == 'friend') ...[
           const SizedBox(height: 12),
           TextField(
             controller: code,
+            enabled: !working,
+            textDirection: TextDirection.ltr,
             decoration: InputDecoration(
-              labelText: 'Invitation code',
+              labelText: context.tr('Invitation code'),
               suffixIcon: IconButton(
-                tooltip: 'Join game',
+                tooltip: context.tr('Join game'),
                 onPressed: working ? null : () => start(join: true),
                 icon: const Icon(Icons.arrow_forward),
               ),
@@ -603,11 +659,13 @@ class _StudioState extends State<Studio> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          waiting
-              ? 'Waiting for opponent'
-              : ended
-              ? 'Game complete'
-              : 'Match details',
+          context.tr(
+            waiting
+                ? 'Waiting for opponent'
+                : ended
+                ? 'Game complete'
+                : 'Match details',
+          ),
           style: const TextStyle(
             fontSize: 28,
             fontFamily: 'serif',
@@ -616,24 +674,32 @@ class _StudioState extends State<Studio> {
         ),
         const SizedBox(height: 12),
         Text(
-          waiting
-              ? (g['code'] == null
-                    ? 'Looking for another player…'
-                    : 'Share this invitation code')
-              : ended
-              ? (g['result'] ?? 'Cancelled')
-              : ((g['fen'] as String).split(' ')[1] == 'w'
-                    ? 'White to move'
-                    : 'Black to move'),
+          context.tr(
+            waiting
+                ? (g['code'] == null
+                      ? 'Looking for another player…'
+                      : 'Share this invitation code')
+                : ended
+                ? (g['result'] ?? 'Cancelled')
+                : ((g['fen'] as String).split(' ')[1] == 'w'
+                      ? 'White to move'
+                      : 'Black to move'),
+          ),
+          textDirection: ended && g['result'] != null
+              ? TextDirection.ltr
+              : null,
         ),
-        Text("${g['timeControl']}   ·   ${g['rated'] ? 'Rated' : 'Unrated'}"),
-        if (g['reason'] != null) Text(g['reason'] as String),
+        Text(
+          "${g['timeControl']}   ·   ${context.tr(g['rated'] ? 'Rated' : 'Unrated')}",
+          textDirection: TextDirection.ltr,
+        ),
+        if (g['reason'] != null) Text(context.outcome(g['reason'])),
         if (g['code'] != null)
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: SelectableText(g['code']),
             trailing: IconButton(
-              tooltip: 'Copy code',
+              tooltip: context.tr('Copy code'),
               onPressed: () =>
                   Clipboard.setData(ClipboardData(text: g['code'])),
               icon: const Icon(Icons.copy),
@@ -647,32 +713,32 @@ class _StudioState extends State<Studio> {
                 builder: (_) => ReplayPage(id: g['id'], flipped: !g['myWhite']),
               ),
             ),
-            child: const Text('Review moves'),
+            child: Text(context.tr('Review moves')),
           ),
         if (!ended && !waiting) ...[
           if (g['canClaim'] == true)
             OutlinedButton(
               onPressed: working ? null : () => draw('claim'),
-              child: const Text('Claim draw'),
+              child: Text(context.tr('Claim draw')),
             ),
           if (['friend', 'random'].contains(g['mode']))
             if (g['drawBy'] == null)
               OutlinedButton(
                 onPressed: working ? null : () => draw('offer'),
-                child: const Text('Offer draw'),
+                child: Text(context.tr('Offer draw')),
               )
             else if (g['drawBy'] == (g['myWhite'] ? 'white' : 'black'))
-              const Text('Draw offered')
+              Text(context.tr('Draw offered'))
             else
               Wrap(
                 children: [
                   TextButton(
                     onPressed: working ? null : () => draw('accept'),
-                    child: const Text('Accept draw'),
+                    child: Text(context.tr('Accept draw')),
                   ),
                   TextButton(
                     onPressed: working ? null : () => draw('decline'),
-                    child: const Text('Decline'),
+                    child: Text(context.tr('Decline')),
                   ),
                 ],
               ),
@@ -682,150 +748,304 @@ class _StudioState extends State<Studio> {
         if (ended)
           FilledButton(
             onPressed: () async {
-              setState(() => game = null);
+              setState(() {
+                game = null;
+                section = Section.play;
+                setup = false;
+                upcoming = null;
+              });
               await loadProfile();
             },
-            child: const Text('Back to play'),
+            child: Text(context.tr('Back to play')),
           )
         else
           OutlinedButton(
             onPressed: working ? null : leave,
             child: Text(
-              waiting
-                  ? 'Cancel'
-                  : g['mode'] == 'local'
-                  ? 'End game'
-                  : 'Resign',
+              context.tr(
+                waiting
+                    ? 'Cancel'
+                    : g['mode'] == 'local'
+                    ? 'End game'
+                    : 'Resign',
+              ),
             ),
           ),
       ],
     );
   }
 
+  void history() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => HistoryPage(ratings: ratings)),
+    );
+  }
+
+  Widget sectionPage() {
+    final tr = context.tr;
+    if (section == Section.puzzles || upcoming != null) {
+      return Soon(
+        upcoming ?? section.label,
+        upcoming == null
+            ? section.icon
+            : upcoming == 'Themes'
+            ? Icons.palette_outlined
+            : Icons.star_outline,
+        () => navigate(Section.play),
+      );
+    }
+    if (section == Section.friends) {
+      return Column(
+        children: [
+          const Icon(Icons.people_outline, size: 70, color: pine),
+          Text(
+            tr('Use a private code to invite a friend or join their game.'),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: () => choose('friend'),
+            child: Text(tr('Challenge a friend')),
+          ),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        if (uid != null) ...[
+          ListTile(
+            leading: const Icon(Icons.person_outline),
+            title: Text(name),
+            trailing: Text('$rating'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.history),
+            title: Text(tr('Ratings and history')),
+            onTap: history,
+          ),
+        ],
+        ListTile(
+          leading: const Icon(Icons.language),
+          title: Text(tr('Language')),
+          trailing: Text(context.arabic ? 'English' : 'العربية'),
+          onTap: () => widget.onLanguage(context.arabic ? 'en' : 'ar'),
+        ),
+        for (final item in [
+          ('Themes', Icons.palette_outlined),
+          ('Subscription', Icons.star_outline),
+        ])
+          ListTile(
+            leading: Icon(item.$2),
+            title: Text(tr(item.$1)),
+            trailing: Text(tr('Coming soon')),
+            onTap: () => setState(() => upcoming = item.$1),
+          ),
+        ListTile(
+          leading: Icon(uid == null ? Icons.login : Icons.logout),
+          title: Text(tr(uid == null ? 'Sign in' : 'Sign out')),
+          onTap: uid == null ? account : signOut,
+        ),
+      ],
+    );
+  }
+
+  Widget matchLayout(bool wide) {
+    final panel = Material(
+      color: const Color(0xffefefe5),
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: game == null ? setupPanel() : gamePanel(),
+      ),
+    );
+    if (!wide)
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (game == null) panel,
+          boardPanel(),
+          if (game != null) panel,
+        ],
+      );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 6,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: (MediaQuery.sizeOf(context).height - 355).clamp(
+                  360.0,
+                  640.0,
+                ),
+              ),
+              child: boardPanel(),
+            ),
+          ),
+        ),
+        const SizedBox(width: 30),
+        Expanded(flex: 4, child: panel),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Container(
-              color: pine,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              child: Row(
-                children: [
-                  Image.asset('assets/pieces/wN.png', width: 33),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'Sigma Chess',
-                      style: TextStyle(
-                        fontFamily: 'serif',
-                        color: Colors.white,
-                        fontSize: 23,
-                      ),
-                    ),
+    final size = MediaQuery.sizeOf(context);
+    final wide =
+        size.width >= 900 && MediaQuery.textScalerOf(context).scale(14) <= 18;
+    final tabs = game == null
+        ? SectionTabs(current: section, select: navigate, wide: wide)
+        : null;
+    final home = game == null && section == Section.play && !setup;
+    final match = game != null || (section == Section.play && setup);
+    final title = game != null
+        ? 'Game room'
+        : home
+        ? 'Play chess'
+        : match
+        ? 'New game'
+        : section.label;
+    return PopScope(
+      canPop: home || game != null,
+      onPopInvokedWithResult: (popped, result) {
+        if (!popped && !working) {
+          if (upcoming != null) {
+            setState(() => upcoming = null);
+          } else {
+            navigate(Section.play);
+          }
+        }
+      },
+      child: Scaffold(
+        bottomNavigationBar: wide ? null : tabs,
+        body: SafeArea(
+          child: Column(
+            children: [
+              ColoredBox(
+                color: pine,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: wide ? 28 : 10,
+                    vertical: 8,
                   ),
-                  if (uid != null)
-                    Flexible(
-                      child: Text(
-                        '$name · $rating',
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: cream),
+                  child: Row(
+                    children: [
+                      Image.asset(
+                        'assets/sigma.png',
+                        width: 36,
+                        excludeFromSemantics: true,
                       ),
-                    ),
-                  if (uid != null && game == null)
-                    IconButton(
-                      tooltip: 'Ratings and history',
-                      color: cream,
-                      icon: const Icon(Icons.history),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => HistoryPage(ratings: ratings),
-                        ),
-                      ),
-                    ),
-                  TextButton(
-                    onPressed: uid == null ? account : signOut,
-                    child: Text(
-                      uid == null ? 'Sign in' : 'Sign out',
-                      style: const TextStyle(color: cream),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, c) {
-                  final wide = c.maxWidth >= 760;
-                  final panel = Container(
-                    padding: const EdgeInsets.all(22),
-                    decoration: BoxDecoration(
-                      color: const Color(0xffefefe5),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: game == null ? modes() : gamePanel(),
-                    ),
-                  );
-                  return SingleChildScrollView(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: wide ? 36 : 16,
-                      vertical: 22,
-                    ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1080),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              game == null ? 'Play chess' : 'Game room',
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: const Text(
+                              'Sigma Chess',
                               style: TextStyle(
+                                color: cream,
                                 fontFamily: 'serif',
-                                fontSize: wide ? 48 : 38,
-                                color: pine,
+                                fontSize: 22,
                               ),
                             ),
-                            if (error.isNotEmpty)
-                              Text(
-                                error,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
-                                ),
-                              ),
-                            if (working) const LinearProgressIndicator(),
-                            if (wide)
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(flex: 6, child: boardPanel()),
-                                  const SizedBox(width: 30),
-                                  Expanded(
-                                    flex: 4,
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(top: 14),
-                                      child: panel,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            else ...[
-                              if (game == null) panel,
-                              boardPanel(),
-                              if (game != null) panel,
-                            ],
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                },
+                      if (wide && tabs != null) ...[
+                        Expanded(
+                          flex: 5,
+                          child: FittedBox(fit: BoxFit.scaleDown, child: tabs),
+                        ),
+                        const Spacer(),
+                      ],
+                      IconButton(
+                        tooltip: context.arabic ? 'English' : 'العربية',
+                        icon: const Icon(Icons.language, color: cream),
+                        onPressed: () =>
+                            widget.onLanguage(context.arabic ? 'en' : 'ar'),
+                      ),
+                      if (uid == null && section != Section.menu)
+                        TextButton(
+                          onPressed: account,
+                          child: Text(
+                            context.tr('Sign in'),
+                            style: const TextStyle(color: cream),
+                          ),
+                        )
+                      else if (uid != null && game == null)
+                        IconButton(
+                          tooltip: context.tr('Ratings and history'),
+                          color: cream,
+                          icon: const Icon(Icons.history),
+                          onPressed: history,
+                        ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ],
+              Expanded(
+                child: SingleChildScrollView(
+                  key: ValueKey(
+                    game != null
+                        ? 'match'
+                        : setup && section == Section.play
+                        ? 'setup'
+                        : upcoming ?? section.label,
+                  ),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: wide ? 36 : 16,
+                    vertical: 20,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: wide && (match || home) ? 1080 : 580,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if ((!home || wide) &&
+                                  section != Section.puzzles &&
+                                  upcoming == null ||
+                              game != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 18),
+                              child: Text(
+                                context.tr(title),
+                                style: TextStyle(
+                                  fontFamily: 'serif',
+                                  fontSize: wide ? 42 : 30,
+                                  color: pine,
+                                ),
+                              ),
+                            ),
+                          if (error.isNotEmpty)
+                            Text(
+                              context.notice(error),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          if (working) const LinearProgressIndicator(),
+                          if (home)
+                            PlayChooser(onPick: choose, wide: wide)
+                          else if (match)
+                            matchLayout(wide)
+                          else
+                            sectionPage(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
