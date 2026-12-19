@@ -39,6 +39,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await app.main();
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Sigma'));
+      await tester.pumpAndSettle();
       expect(find.byType(ChessBoard), findsOneWidget);
       expect(find.text('Sigma Chess'), findsOneWidget);
       expect(tester.takeException(), isNull);
