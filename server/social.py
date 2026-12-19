@@ -76,6 +76,16 @@ def directory(q: str = Query("", max_length=32), uid=Depends(viewer)):
             (uid,),
         )
         result["blocked"] = c.fetchall()
+        c.execute(
+            """SELECT u.username,COUNT(*) AS n FROM messages m
+                     JOIN users u ON u.user_id=m.sender_id
+                     WHERE m.recipient_id=%s AND m.read_at IS NULL
+                     GROUP BY u.username""",
+            (uid,),
+        )
+        counts = {row["username"]: row["n"] for row in c.fetchall()}
+        for row in result["friends"]:
+            row["unread"] = counts.get(row["username"], 0)
         if q.strip():
             c.execute(
                 """SELECT u.username,u.country FROM users u

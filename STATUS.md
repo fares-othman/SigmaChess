@@ -1,6 +1,6 @@
 # Sigma Chess • 19 December 2026
 
-[PR 4](https://github.com/fares-othman/SigmaChess/pull/4) merged at bbe22c0. See the [Arabic design audit](docs/design-audit-ar.md) for the current requirement gaps. API startup checks and applies missing 002 and 003 upgrades on supported existing MySQL installations. Restricted production accounts use the deployment command in docs/mysql.md.
+[PR 5](https://github.com/fares-othman/SigmaChess/pull/5) merged at c82a20d. The S46 friend chat API passes message and social tests on MySQL. Continue with the Flutter chat screen on fares/friend-chat. See [design audit](docs/design-audit-ar.md).
 
 ## Branch checkpoint
 
