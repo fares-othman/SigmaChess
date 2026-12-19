@@ -13,6 +13,7 @@ CREATE TABLE users (
   birth_date DATE NOT NULL,
   country VARCHAR(255) NOT NULL,
   photo_url VARCHAR(2048),
+  avatar MEDIUMBLOB NULL,
   theme VARCHAR(255) NOT NULL DEFAULT 'default',
   verified_at DATETIME(3),
   login_failures INT NOT NULL DEFAULT 0,

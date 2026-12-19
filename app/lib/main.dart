@@ -1,6 +1,10 @@
 import 'social.dart';
 import 'chat.dart';
 import 'inbox.dart';
+import 'details.dart';
+
+import 'dart:convert';
+
 import 'live_review.dart';
 import 'review_bar.dart';
 import 'navigation.dart';
@@ -150,6 +154,7 @@ class _StudioState extends State<Studio> {
 
   Section section = Section.play;
   bool setup = false;
+  String? photo;
   int unreadNotifications = 0;
   String? upcoming;
   void navigate(Section next) {
@@ -231,6 +236,7 @@ class _StudioState extends State<Studio> {
     epoch++;
     setState(() {
       uid = null;
+      photo = null;
       unreadNotifications = 0;
       working = false;
       game = null;
@@ -258,6 +264,7 @@ class _StudioState extends State<Studio> {
       if (mounted && epoch == stamp)
         setState(() {
           name = profile['name'];
+          photo = profile['photo'];
           unreadNotifications = profile['unreadNotifications'] ?? 0;
           rating = profile['rating'];
           ratings = profile['ratings'];
@@ -890,8 +897,10 @@ class _StudioState extends State<Studio> {
 
   Widget sectionPage() {
     final tr = context.tr;
+    final details = upcoming == 'Account details' && uid != null;
     final messages = upcoming == 'Messages' && uid != null;
-    if (section == Section.puzzles || (upcoming != null && !messages)) {
+    if (section == Section.puzzles ||
+        (upcoming != null && !messages && !details)) {
       return Soon(
         upcoming ?? section.label,
         upcoming == null
@@ -932,6 +941,13 @@ class _StudioState extends State<Studio> {
       children: [
         if (uid != null) ...[
           ListTile(
+            leading: const Icon(Icons.manage_accounts_outlined),
+            title: Text(tr('Account details')),
+            selected: details,
+            selectedTileColor: cream,
+            onTap: () => setState(() => upcoming = 'Account details'),
+          ),
+          ListTile(
             leading: const Icon(Icons.mail_outline),
             title: Text(tr('Messages')),
             selected: messages,
@@ -942,7 +958,11 @@ class _StudioState extends State<Studio> {
             onTap: () => setState(() => upcoming = 'Messages'),
           ),
           ListTile(
-            leading: const Icon(Icons.person_outline),
+            leading: photo == null
+                ? const Icon(Icons.person_outline)
+                : CircleAvatar(
+                    backgroundImage: MemoryImage(base64Decode(photo!)),
+                  ),
             title: Text(name),
             trailing: Text('$rating'),
           ),
@@ -975,12 +995,23 @@ class _StudioState extends State<Studio> {
         ),
       ],
     );
-    if (!messages) return menu;
-    final inbox = SystemInbox(
-      key: ValueKey(uid),
-      onBack: () => navigate(Section.menu),
-      onCount: (count) => setState(() => unreadNotifications = count),
-    );
+    if (!messages && !details) return menu;
+    final inbox = details
+        ? AccountDetails(
+            key: ValueKey(uid),
+            onBack: () => navigate(Section.menu),
+            onSaved: () {
+              navigate(Section.menu);
+              loadProfile();
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(tr('Changes saved.'))));
+            },
+          )
+        : SystemInbox(
+            key: ValueKey(uid),
+            onBack: () => navigate(Section.menu),
+            onCount: (count) => setState(() => unreadNotifications = count),
+          );
     if (MediaQuery.sizeOf(context).width < 900 ||
         MediaQuery.textScalerOf(context).scale(14) > 18)
       return inbox;
@@ -1044,6 +1075,7 @@ class _StudioState extends State<Studio> {
     final tabs = game == null
         ? SectionTabs(current: section, select: navigate, wide: wide)
         : null;
+    final detailsOpen = upcoming == 'Account details';
     final home = game == null && section == Section.play && !setup;
     final match = game != null || (section == Section.play && setup);
     final title = game != null
@@ -1149,7 +1181,11 @@ class _StudioState extends State<Studio> {
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
                         maxWidth:
-                            wide && (match || home || upcoming == 'Messages')
+                            wide &&
+                                (match ||
+                                    home ||
+                                    detailsOpen ||
+                                    upcoming == 'Messages')
                             ? 1080
                             : 580,
                       ),

@@ -23,6 +23,7 @@ from .auth import digest, router, viewer
 from .chat import Message, router as chat_router
 from .contracts import MoveCommand
 from .database import db, one
+from .details import encoded, router as details_router
 from .engine import Engine
 from .google_login import configure
 from .social import blocked, lock_lobby, player, relationship, router as social_router
@@ -43,6 +44,7 @@ app.include_router(router)
 app.include_router(social_router)
 app.include_router(chat_router)
 app.include_router(inbox_router)
+app.include_router(details_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("WEB_ORIGINS", "http://localhost:8080").split(","),
@@ -331,9 +333,10 @@ def me(uid=Depends(viewer)):
     with db() as c:
         p = one(
             c,
-            "SELECT username AS name,first_name,last_name,country FROM users WHERE user_id=%s",
+            "SELECT username AS name,first_name,last_name,country,avatar FROM users WHERE user_id=%s",
             (uid,),
         )
+        p["photo"] = encoded(p.pop("avatar"))
         p["unreadNotifications"] = unread_count(c, uid)
         p["game"] = current(c, uid)
         c.execute("SELECT category,rating FROM ratings WHERE user_id=%s", (uid,))
@@ -772,7 +775,7 @@ def history(
                 raise HTTPException(422, "Check the username.")
             player = one(
                 c,
-                """SELECT user_id,username,country FROM users u
+                """SELECT user_id,username,country,avatar FROM users u
                 WHERE username=%s AND verified_at IS NOT NULL AND NOT EXISTS(
                   SELECT 1 FROM blocks b
                   WHERE (b.blocker_id=%s AND b.blocked_id=u.user_id)
@@ -784,6 +787,7 @@ def history(
             oid = player.pop("user_id")
             c.execute("SELECT category,rating FROM ratings WHERE user_id=%s", (oid,))
             player["ratings"] = {r["category"]: r["rating"] for r in c.fetchall()}
+            player["photo"] = encoded(player.pop("avatar"))
             extra["profile"] = player
             source += " AND o.user_id=%s"
             params.append(oid)

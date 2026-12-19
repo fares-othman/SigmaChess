@@ -51,7 +51,7 @@ When enabled, the app opens the browser and asks the player to copy a single-use
 
 ## Automatic schema check
 
-Before accepting HTTP or WebSocket traffic, the API checks the selected database. It verifies the foundation tables and applies missing 002 through 005 scripts in order. Both the startup hook and `python -m server.upgrade` read the same files from db/migrations/. A named MySQL lock serializes concurrent upgrades. MySQL commits DDL implicitly, so retrying after an interruption checks each column again. Once current, startup skips DDL. An unexpected schema, lock timeout or insufficient privileges stops startup.
+Before accepting HTTP or WebSocket traffic, the API checks the selected database. It verifies the foundation tables and applies missing 002 through 006 scripts in order. Both the startup hook and `python -m server.upgrade` read the same files from db/migrations/. A named MySQL lock serializes concurrent upgrades. MySQL commits DDL implicitly, so retrying after an interruption checks each column again. Once current, startup skips DDL. An unexpected schema, lock timeout or insufficient privileges stops startup.
 
 For existing databases, back up first. Run the command under a deployment identity with the needed CREATE and ALTER privileges if the runtime account is restricted. Use the usual MYSQL_* environment variables, then switch back to the normal application identity for Uvicorn. Use the default ASGI lifespan setting. External workers must be started after the deployment check.
 
@@ -64,3 +64,7 @@ game_messages references the sender's seat. A game row lock serializes posting w
 ### Account notices (005)
 
 The upgrade adds nullable UTC created_at to notifications. Existing messages keep an unknown date. New notices are inserted in the same transaction as successful account verification or password reset. No password or verification code is saved in a notice.
+
+### Profile images (006)
+
+The users.avatar column is nullable MEDIUMBLOB. Existing users keep their original photo_url until they replace or remove the image. The client only renders image data returned by the API. The service accepts single-frame JPEG and PNG up to 2 MiB and 16 million pixels. It normalizes orientation, crops to a square and stores a 256px JPEG without original metadata. Set an appropriate HTTP request size limit at the reverse proxy for the base64 JSON upload.

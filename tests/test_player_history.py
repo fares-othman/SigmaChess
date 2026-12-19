@@ -36,7 +36,9 @@ class PlayerHistoryTest(unittest.TestCase):
     def test_public_fields_only_and_no_private_games(self):
         self.assertEqual(self.client.get("/v1/me/history").status_code, 401)
         data = self.lookup(self.a, self.b[1]).json()
-        self.assertEqual(set(data["profile"]), {"username", "country", "ratings"})
+        self.assertEqual(
+            set(data["profile"]), {"username", "country", "ratings", "photo"}
+        )
         self.assertEqual(len(data["profile"]["ratings"]), 6)
         self.assertEqual(data["items"], [])
         self.assertEqual(data["record"], {"win": 0, "loss": 0, "draw": 0})

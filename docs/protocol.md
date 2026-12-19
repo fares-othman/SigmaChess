@@ -57,3 +57,7 @@ GET /v1/games/{gid}/chat uses the same before/after paging as friend conversatio
 ### System inbox (S48)
 
 GET /v1/me includes unreadNotifications. GET /v1/notifications returns items, more and unread for the current account. The optional before cursor is a positive, exclusive notification ID. Pages contain the newest 20 entries first. Legacy entries may have null created_at. POST /v1/notifications/{id}/read is idempotent and returns the remaining unread count. Another user's ID returns 404. Account notices do not contain chat messages.
+
+### Account details (S49)
+
+GET /v1/account returns the signed-in player's username, email, firstName, lastName, birthDate, country and photo. POST /v1/account accepts the four editable text/date fields plus optional base64 photo. Omitting photo keeps it, null removes it. The date uses YYYY-MM-DD. Identity fields and unknown keys are rejected. A changed row creates one account notice. The player history response includes a public thumbnail in photo, subject to the existing block rules. Email and birthday remain private.

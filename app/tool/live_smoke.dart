@@ -85,7 +85,9 @@ Future<void> main() async {
     );
     final profile = wins['profile'] as Map;
     check(
-      profile.length == 3 &&
+      profile.length == 4 &&
+          profile.containsKey('photo') &&
+          profile['photo'] == null &&
           profile['username'] == opponent &&
           profile['country'] == 'EG' &&
           profile['ratings'].length == 6,

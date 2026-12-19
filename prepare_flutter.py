@@ -54,16 +54,19 @@ else:
         )
     doc.find("application").set(key + "label", "Sigma Chess")
     doc.write(manifest, encoding="utf-8", xml_declaration=True)
-    for path in (dest / "macos/Runner").glob("*.entitlements"):
-        data = plistlib.loads(path.read_bytes())
-        data["com.apple.security.network.client"] = True
-        path.write_bytes(plistlib.dumps(data))
     index = dest / "web/index.html"
     index.write_text(
         index.read_text().replace(
             "<title>chess_studio</title>", "<title>Sigma Chess</title>"
         )
     )
+
+for path in (dest / "macos/Runner").glob("*.entitlements"):
+    data = plistlib.loads(path.read_bytes())
+    data["com.apple.security.network.client"] = True
+    if not data.get("com.apple.security.files.user-selected.read-write"):
+        data["com.apple.security.files.user-selected.read-only"] = True
+    path.write_bytes(plistlib.dumps(data))
 
 shutil.copytree(
     root / "app",
