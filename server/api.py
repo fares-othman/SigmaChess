@@ -26,6 +26,7 @@ from .database import db, one
 from .details import router as details_router
 from .photos import encoded
 from .engine import Engine
+from . import inference
 from .google_login import configure
 from .social import blocked, lock_lobby, player, relationship, router as social_router
 from .rules import CONTROLS, apply_move, material
@@ -302,7 +303,23 @@ def sigma(c, g, seats, b):
         remaining = (g["deadline"] - now(c)).total_seconds() * 1000
         # Reserve a small margin for committing the move. expire() remains authoritative.
         budget = max(0, min(2000, remaining - 75))
-        uci = engine.reply(b.copy(), time_ms=budget).uci()
+        seat = seats[color(b)]
+        if seat["model_id"] == 1:
+            uci = engine.reply(b.copy(), time_ms=budget).uci()
+        else:
+            model = one(
+                c,
+                "SELECT version FROM ai_models WHERE model_id=%s",
+                (seat["model_id"],),
+            )
+            models = inference.configured()
+            if models is None or model["version"] != inference.HYBRID_VERSION:
+                raise HTTPException(503, "Game model unavailable.")
+            req = inference.play_request(g, b, budget)
+            reply = inference.infer(req, models)
+            uci = reply.bestMove if reply.status == "ok" else None
+            if not uci or chess.Move.from_uci(uci) not in b.legal_moves:
+                uci = min(m.uci() for m in b.legal_moves)
         stamp = now(c)
         if not expire(c, g, seats, b, stamp):
             return play(c, g, seats, b, uci, stamp)
@@ -374,6 +391,9 @@ def activate(c, gid, idx, rated, white, black, mode, guest):
             stamp + timedelta(milliseconds=ms),
         ),
     )
+    model_id = 1
+    if mode == "ai" and inference.configured() is not None:
+        model_id = inference.register_model(c)
     for side, player in [("white", white), ("black", black)]:
         kind = "account" if player else ("ai" if mode == "ai" else "guest")
         c.execute(
@@ -384,7 +404,7 @@ def activate(c, gid, idx, rated, white, black, mode, guest):
                 side,
                 kind,
                 player,
-                1 if kind == "ai" else None,
+                model_id if kind == "ai" else None,
                 guest.strip() if kind == "guest" else None,
                 ms,
             ),
