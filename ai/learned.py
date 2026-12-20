@@ -169,7 +169,7 @@ def fit(folder, out):
         b = chess.Board(row["fen"])
         terms = breakdown(b)
         materials.append(terms["material"] / 100)
-        baseline.append(clamp(sum(terms)))
+        baseline.append(clamp(sum(terms.values())))
         labels.append(clamp(row["cp"]) / 100)
         inputs.append(dense(b))
         idx.extend(sorted(active(b)))
