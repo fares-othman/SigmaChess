@@ -1,6 +1,6 @@
 # Sigma Chess • 20 December 2026
 
-[S64 • Validate engine replies and enforce game deadlines](docs/engine-service.md). Next up is S65 for baseline measurement.
+[S65 • Paired engine benchmark on 40 later positions](docs/engine-service.md). Next up is S66 for resumable reviews.
 
 ## Current progress
 
@@ -11,7 +11,7 @@
 - S36–S38 implemented. Find players, manage requests, remove friends, block or unblock, submit reports and challenge friends. Incoming direct invitations refresh on the Friends tab every five seconds. The sender plays White. Invitations expire after five minutes.
 - S41–S45 implemented. Browse with arrows or select a move. Hold left for the start and right for the latest position. The live clock continues, and the board stays read-only until returning to the live position. Saved replay supports switching sides.
 - My Games → Filter games supports an exact verified username, speed, mode, rating status and outcome. A profile contains only username, country, an optional photo and six ratings. Head-to-head totals are scoped to the signed-in player's games. Blocked accounts cannot look up one another.
-- 55 done, 11 partial, 24 planned. See [the 90-task ledger](docs/sessions.csv). These are task counts, not a release percentage.
+- 56 done, 11 partial, 23 planned. See [the 90-task ledger](docs/sessions.csv). These are task counts, not a release percentage.
 - Play opens first. Compact layouts use bottom tabs. Wider layouts use the header. Arabic and English preferences persist on this device when preference storage is available. Tokens stay in memory.
 - Puzzles, themes and subscription are coming-soon screens. The artwork comes from sources/6_Logo_Design/SigmaChess.png.
 - Flutter tests cover both languages at 320×640, 360×800, 900×700 and 1440×900, changing window size, invitation drafts, promotion notation and board orientation. Mock HTTP tests double-tap a rated 2+1.5 game on an Arabic phone and English desktop, check one identical request each and return from a synthetic finished game. These tests do not replace device or design review.
@@ -29,7 +29,7 @@ These are the latest local checks across the implementation branches. Check GitH
 
 | Check | Observed locally |
 |---|---|
-| Python 3.12 against MySQL Community 8.4.13 | 86 tests passed, including upgrade, social and game checks. Two additional training tests passed |
+| Python 3.12 against MySQL Community 8.4.13 | 88 tests passed, including upgrade, social and game checks. Two additional training tests passed |
 | Flutter 3.50.3 and Dart 3.14.3 | 41 widget and unit tests passed, analyzer clean |
 | Release web compilation | Passed with a loopback API address |
 | Real Dart transport to Uvicorn over HTTP and WebSocket | Two test accounts paired, moved, retried a capture, reconnected and verified live positions, both result perspectives and filtered history |
@@ -48,4 +48,4 @@ See docs/mysql.md, docs/protocol.md and .github/workflows/sigma.yml for reproduc
 
 ## Resume
 
-Check the remote branch SHA and uncommitted changes first. Resume with S65 for baseline measurement or S14 for session renewal. Run dart analyze and flutter test from app/ after flutter pub get. Use python prepare_flutter.py --sync only with an existing generated client/. The original schedule is an estimate. docs/sessions.csv records finished and partial work out of order. Preserve sources/ and avoid force pushes. Log evidence before advancing an item to done.
+Check the remote branch SHA and uncommitted changes first. Resume with S66 for resumable reviews or S14 for session renewal. Run dart analyze and flutter test from app/ after flutter pub get. Use python prepare_flutter.py --sync only with an existing generated client/. The original schedule is an estimate. docs/sessions.csv records finished and partial work out of order. Preserve sources/ and avoid force pushes. Log evidence before advancing an item to done.
