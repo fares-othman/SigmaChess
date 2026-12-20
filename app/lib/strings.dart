@@ -232,6 +232,8 @@ const translations = <String, String>{
   "Black to move": "دور الأسود",
   "Copy code": "نسخ الرمز",
   "Review moves": "مراجعة النقلات",
+  "Claim draw with a move": "المطالبة بالتعادل بنقلة",
+  "Choose the intended move": "اختر النقلة التي تنوي لعبها",
   "Claim draw": "المطالبة بالتعادل",
   "Offer draw": "عرض التعادل",
   "Draw offered": "أرسلت عرض تعادل",

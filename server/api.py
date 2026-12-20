@@ -29,7 +29,7 @@ from .engine import Engine
 from . import inference
 from .google_login import configure
 from .social import blocked, lock_lobby, player, relationship, router as social_router
-from .rules import CONTROLS, apply_move, material
+from .rules import CONTROLS, apply_move, material, claim_reason, claim_moves
 
 from .inbox import router as inbox_router, unread_count
 from .password import router as password_router
@@ -166,11 +166,14 @@ def snapshot(g, seats, b, uid, stamp):
     clocks = {k: v["clock_ms"] for k, v in seats.items()}
     if playing:
         clocks[color(b)] = max(0, round((g["deadline"] - stamp).total_seconds() * 1000))
+    can_request = playing and (
+        g["mode"] == "local" or seats[color(b)]["user_id"] == uid
+    )
+    current_claim = can_request and claim_reason(b) is not None
     return dict(
         drawBy=g["drawBy"] if playing else None,
-        canClaim=playing
-        and (b.is_fifty_moves() or b.is_repetition(3))
-        and (g["mode"] == "local" or seats[color(b)]["user_id"] == uid),
+        canClaim=current_claim,
+        claimMoves=claim_moves(b) if can_request and not current_claim else [],
         id=key,
         material=material(b),
         gameId=key,
@@ -721,6 +724,7 @@ def local_end(gid: UUID, req: LocalEnd, uid=Depends(viewer)):
 
 
 class DrawRequest(BaseModel):
+    intendedMove: str | None = Field(default=None, max_length=5)
     expectedVersion: int = Field(ge=0)
     action: Literal["offer", "accept", "decline", "claim"]
 
@@ -735,16 +739,12 @@ def draw(gid: UUID, req: DrawRequest, uid=Depends(viewer)):
         if g["state"] != "playing" or req.expectedVersion != g["version"]:
             raise HTTPException(409, "Position changed.")
         actor = "white" if uid == seats["white"]["user_id"] else "black"
+        if req.intendedMove is not None and req.action != "claim":
+            raise HTTPException(422, "Use an intended move only for a claim.")
         if req.action == "claim":
             if g["mode"] != "local" and actor != color(b):
                 raise HTTPException(409, "Claim on your turn.")
-            reason = (
-                "threefold"
-                if b.is_repetition(3)
-                else "fifty-move"
-                if b.is_fifty_moves()
-                else None
-            )
+            reason = claim_reason(b, req.intendedMove)
             if not reason:
                 raise HTTPException(409, "This position does not support a draw claim.")
             freeze(c, g, seats, b, stamp)

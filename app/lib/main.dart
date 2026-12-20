@@ -1,4 +1,5 @@
 import 'social.dart';
+import 'claim.dart';
 import 'chat.dart';
 import 'inbox.dart';
 import 'details.dart';
@@ -730,10 +731,12 @@ class _StudioState extends State<Studio> {
     );
   }
 
-  Future<void> draw(String action) async {
-    final g = game!;
+  Future<void> draw(String action, {String? intended, Map? source}) async {
+    final g = source ?? game!;
+    if (game?['id'] != g['id'] || game?['version'] != g['version']) return;
     await update('/games/${g["id"]}/draw', {
       'action': action,
+      if (intended != null) 'intendedMove': intended,
       'expectedVersion': g['version'],
     });
   }
@@ -806,6 +809,13 @@ class _StudioState extends State<Studio> {
             child: Text(context.tr('Review moves')),
           ),
         if (!ended && !waiting && !review.browsing && !review.loading) ...[
+          if ((g['claimMoves'] as List?)?.isNotEmpty == true)
+            IntendedClaim(
+              moves: List<String>.from(g['claimMoves']),
+              onClaim: working
+                  ? null
+                  : (move) => draw('claim', intended: move, source: g),
+            ),
           if (g['canClaim'] == true)
             OutlinedButton(
               onPressed: working ? null : () => draw('claim'),

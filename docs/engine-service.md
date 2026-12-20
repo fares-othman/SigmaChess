@@ -51,3 +51,12 @@ One transaction stores the best line score and advances nextPly. The first
 move is ply 1 and its input position is position_ply 0. A crash rolls the
 transaction back. Scoring the played alternative, classifications and
 the Flutter analysis screen remain separate milestones.
+
+### S32–33 • Endgame checks and announced draw claims
+
+S32 and S33 close the game-ending fixtures and intended move claims.
+The server returns claimMoves only to the acting seat or shared board.
+POST /v1/games/{gid}/draw with action claim, expectedVersion and
+optional intendedMove in UCI. The server validates on a copy, leaving
+history unchanged. Checkmate takes precedence. A parallel resignation
+and offer acceptance must produce a single game.finished event.

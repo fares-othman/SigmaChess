@@ -1,17 +1,19 @@
 # Sigma Chess • 20 December 2026
 
-[S66 • Resumable MySQL analysis per half-move](docs/engine-service.md). Next up is S67 for played versus best scoring.
+[S32–33 • Endgame checks and announced draw claims](docs/engine-service.md). Next up is S67 for played versus best scoring.
 
 ## Current progress
 
+- S62–66 cover opt-in hybrid play, timing and post-game review jobs. The starter is still the default. See [setup and measurements](docs/engine-service.md).
+
 - S15 and S46–49 include two-step registration, profile photos, account edits, password changes, private friend threads, temporary game chat and account notices.
-- S51–57 cover the GM data pilot, [search comparison](docs/search.md) and offline ANN and SVM evaluation. Move analysis and developer screens remain open.
+- S51–57 cover the GM data pilot, [search comparison](docs/search.md) and offline ANN and SVM evaluation. Review scoring and developer screens remain open.
 
 - Verified four startup tests on disposable MySQL 8.4.13 schemas. Also booted the pre-PR-4 schema, ran live HTTP and WebSocket tests and repeated the check as a restricted user. No production database was connected.
 - S36–S38 implemented. Find players, manage requests, remove friends, block or unblock, submit reports and challenge friends. Incoming direct invitations refresh on the Friends tab every five seconds. The sender plays White. Invitations expire after five minutes.
 - S41–S45 implemented. Browse with arrows or select a move. Hold left for the start and right for the latest position. The live clock continues, and the board stays read-only until returning to the live position. Saved replay supports switching sides.
 - My Games → Filter games supports an exact verified username, speed, mode, rating status and outcome. A profile contains only username, country, an optional photo and six ratings. Head-to-head totals are scoped to the signed-in player's games. Blocked accounts cannot look up one another.
-- 57 done, 11 partial, 22 planned. See [the 90-task ledger](docs/sessions.csv). These are task counts, not a release percentage.
+- 59 done, 9 partial, 22 planned. See [the 90-task ledger](docs/sessions.csv). These are task counts, not a release percentage.
 - Play opens first. Compact layouts use bottom tabs. Wider layouts use the header. Arabic and English preferences persist on this device when preference storage is available. Tokens stay in memory.
 - Puzzles, themes and subscription are coming-soon screens. The artwork comes from sources/6_Logo_Design/SigmaChess.png.
 - Flutter tests cover both languages at 320×640, 360×800, 900×700 and 1440×900, changing window size, invitation drafts, promotion notation and board orientation. Mock HTTP tests double-tap a rated 2+1.5 game on an Arabic phone and English desktop, check one identical request each and return from a synthetic finished game. These tests do not replace device or design review.
@@ -29,8 +31,8 @@ These are the latest local checks across the implementation branches. Check GitH
 
 | Check | Observed locally |
 |---|---|
-| Python 3.12 against MySQL Community 8.4.13 | 90 tests passed, including upgrade, social and game checks. Two additional training tests passed |
-| Flutter 3.50.3 and Dart 3.14.3 | 41 widget and unit tests passed, analyzer clean |
+| Python 3.12 against MySQL Community 8.4.13 | 95 tests passed, including upgrade, social and game checks. Two additional training tests passed |
+| Flutter 3.50.3 and Dart 3.14.3 | 42 widget and unit tests passed, analyzer clean |
 | Release web compilation | Passed with a loopback API address |
 | Real Dart transport to Uvicorn over HTTP and WebSocket | Two test accounts paired, moved, retried a capture, reconnected and verified live positions, both result perspectives and filtered history |
 | MySQL upgrade | Startup migrations through 006 tested on disposable schemas, including concurrent startup |

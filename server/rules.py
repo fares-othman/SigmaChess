@@ -67,3 +67,30 @@ def material(board):
     for row in lost.values():
         row.sort(key="PNBRQ".index)
     return {"white": lost["white"], "black": lost["black"], "whiteAdvantage": diff}
+
+
+def claim_reason(board, intended=None):
+    """Evaluate an announced move without committing it to the game."""
+    if intended is not None:
+        try:
+            move = board.parse_uci(intended)
+        except ValueError:
+            return None
+        if not move or move.uci() != intended:
+            return None
+        board = board.copy()
+        board.push(move)
+        if board.is_checkmate():
+            return None
+    if board.is_repetition(3):
+        return "threefold"
+    return "fifty-move" if board.is_fifty_moves() else None
+
+
+def claim_moves(board):
+    # At least seven reversible half-moves precede an intended third occurrence.
+    if board.halfmove_clock < 7:
+        return []
+    if not board.can_claim_threefold_repetition() and board.halfmove_clock < 99:
+        return []
+    return [m.uci() for m in board.legal_moves if claim_reason(board, m.uci())]
