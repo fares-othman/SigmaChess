@@ -43,6 +43,53 @@ def _pawns(ours, theirs, color, mg):
     return score
 
 
+def _activity(b, c, own, enemy, attacks, mg):
+    pawns = b.pawns & own
+    foes = b.pawns & enemy
+    forward = chess.shift_up if c else chess.shift_down
+
+    def coverage(mask):
+        return chess.shift_left(mask) | chess.shift_right(mask)
+
+    # Pawn spans include the current attack rank and every future rank.
+    def span(mask, up):
+        result = 0
+        while mask:
+            mask = up(mask)
+            result |= mask
+        return coverage(result)
+
+    danger = coverage((chess.shift_down if c else chess.shift_up)(foes))
+    supported = coverage(forward(pawns))
+    challengers = span(foes, chess.shift_down if c else chess.shift_up)
+    front = (
+        chess.BB_RANK_5 | chess.BB_RANK_6 if c else chess.BB_RANK_4 | chess.BB_RANK_3
+    )
+    holes = front & ~challengers & ~foes
+    rooks = 0
+    for sq in chess.scan_forward(b.rooks & own):
+        file = _FILES[sq % 8]
+        if not file & pawns:
+            rooks += 8 if file & foes else 16
+        if sq // 8 == (6 if c else 1):
+            rooks += 12
+    backward = forward(pawns) & danger & ~span(pawns, forward) & ~b.occupied
+    return dict(
+        rook_activity=rooks,
+        backward=-9 * chess.popcount(backward),
+        outposts=18 * chess.popcount(holes & supported & own & b.knights),
+        space=chess.popcount(front & attacks & ~danger & ~own) * mg // 12,
+        weak_squares=3 * chess.popcount(holes & supported),
+        coordination=3 * chess.popcount(own & attacks & ~b.pawns & ~b.kings),
+        promotion=chess.popcount(
+            forward(pawns) & ~b.occupied & (chess.BB_RANK_8 if c else chess.BB_RANK_1)
+        )
+        * 45
+        * (24 - mg)
+        // 24,
+    )
+
+
 def _side(b, c, mg):
     own, enemy = b.occupied_co[c], b.occupied_co[not c]
     pawns = b.pawns & own
@@ -74,6 +121,7 @@ def _side(b, c, mg):
         value = pieceValues[b.piece_type_at(target)]
         threats += min(55, value // (45 if b.is_attacked_by(not c, target) else 10))
     return dict(
+        **_activity(b, c, own, enemy, attacks, mg),
         material=material,
         placement=pst,
         mobility=2 * mobility,
