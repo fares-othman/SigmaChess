@@ -1,7 +1,7 @@
 """Compare disposable sigma_test and sigma_restore_test in the same MySQL instance."""
 
 import os
-from server.database import db, one
+from backend.database import db, one
 
 
 def verify():

@@ -9,8 +9,8 @@ from statistics import mean, median
 
 import chess
 
-from server.compare import SearchRequest
-from server.pso import recommend
+from ai.compare import SearchRequest
+from ai.pso import recommend
 
 from .dataset import positions
 

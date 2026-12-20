@@ -25,8 +25,8 @@ from .contracts import MoveCommand
 from .database import db, one
 from .details import router as details_router
 from .photos import encoded
-from .engine import Engine
-from . import inference
+from ai.engine import Engine
+from ai import inference
 from .google_login import configure
 from .social import blocked, lock_lobby, player, relationship, router as social_router
 from .rules import CONTROLS, apply_move, material, claim_reason, claim_moves

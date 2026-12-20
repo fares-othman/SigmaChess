@@ -2,7 +2,7 @@
 
 from time import sleep
 
-from . import inference
+from ai import inference
 from .database import db, one
 
 

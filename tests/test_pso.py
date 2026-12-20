@@ -4,10 +4,10 @@ from unittest.mock import patch
 
 import chess
 
-from server.classic import evaluateBoard
-from server.compare import SearchRequest
-from server.pso import recommend
-from server.search import _Expired
+from ai.classic import evaluateBoard
+from ai.compare import SearchRequest
+from ai.pso import recommend
+from ai.search import _Expired
 
 
 def request(**changes):
@@ -79,7 +79,7 @@ class SwarmTest(TestCase):
         self.assertIsNone(empty["bestMove"])
         self.assertEqual(empty["status"], "partial")
         values = [0] * 8 + [10000, _Expired()]
-        with patch("server.pso.evaluateBoard", side_effect=values):
+        with patch("ai.pso.evaluateBoard", side_effect=values):
             result = recommend(request(depthPlies=1))
         self.assertEqual(result["status"], "partial")
         self.assertEqual(result["scoreCpWhite"], 0)

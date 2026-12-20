@@ -20,7 +20,7 @@
 
 ## What works locally
 
-- Flutter connects directly to FastAPI. MySQL 8.4 is the only runtime and test database. All 25 tables are in server/schema.sql. The original starter and designs in sources/ are historical evidence only.
+- Flutter connects directly to FastAPI. MySQL 8.4 is the only runtime and test database. All 25 tables are in database/schema.sql. The original starter and designs in sources/ are historical evidence only.
 - Email registration, verification and resend, password reset, login by username or email, revocation and optional Google browser handoff are implemented. Browser/provider responses and outgoing mail were simulated in tests.
 - Four play modes, ten clocks including 2+1.5, six independent ratings starting at 1000, promotion, castling, en passant, capture rows, checks, clock expiration, offers, claims, resignation, results, private history and post-game arrow replay are wired to the client. Friend games support direct challenges and invitation codes.
 - Authorized live snapshots and REST recovery work with the same MySQL history. Run the deadline worker described in README.md when both players may disconnect.
@@ -50,4 +50,4 @@ See docs/mysql.md, docs/protocol.md and .github/workflows/sigma.yml for reproduc
 
 ## Resume
 
-Check the remote branch SHA and uncommitted changes first. Resume with S67 for played versus best scoring or S14 for session renewal. Run dart analyze and flutter test from app/ after flutter pub get. Use python prepare_flutter.py --sync only with an existing generated client/. The original schedule is an estimate. docs/sessions.csv records finished and partial work out of order. Preserve sources/ and avoid force pushes. Log evidence before advancing an item to done.
+Check the remote branch SHA and uncommitted changes first. Resume with S67 for played versus best scoring or S14 for session renewal. Run dart analyze and flutter test from frontend/ after flutter pub get. Use python prepare_flutter.py --sync only with an existing generated client/. The original schedule is an estimate. docs/sessions.csv records finished and partial work out of order. Preserve sources/ and avoid force pushes. Log evidence before advancing an item to done.

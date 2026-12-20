@@ -1,6 +1,6 @@
 # Database operations
 
-The supported engine is MySQL Community Server 8.4 with InnoDB, UTC and utf8mb4. server/schema.sql is the sole executable bootstrap. No other database engine or hosted identity database is needed. The schema replaces the empty starter. No running system or preexisting account data was supplied. Importing a populated deployment requires a separately tested mapping and an explicit cutover.
+The supported engine is MySQL Community Server 8.4 with InnoDB, UTC and utf8mb4. database/schema.sql is the sole executable bootstrap. No other database engine or hosted identity database is needed. The schema replaces the empty starter. No running system or preexisting account data was supplied. Importing a populated deployment requires a separately tested mapping and an explicit cutover.
 
 ## Configuration
 
@@ -28,8 +28,8 @@ Use disposable schemas and a user with schema creation, view and trigger permiss
 
 ```sh
 mysql -u sigma_admin -p -e 'CREATE DATABASE sigma_test CHARACTER SET utf8mb4'
-mysql -u sigma_admin -p sigma_test < server/schema.sql
-mysql -u sigma_admin -p sigma_test < db/reference/sigma_queries.sql
+mysql -u sigma_admin -p sigma_test < database/schema.sql
+mysql -u sigma_admin -p sigma_test < database/reference/sigma_queries.sql
 python -m unittest discover -s tests -v
 mysqldump -u sigma_admin -p --single-transaction --no-tablespaces --set-gtid-purged=OFF --triggers sigma_test > sigma-test-backup.sql
 mysql -u sigma_admin -p -e 'CREATE DATABASE sigma_restore_test CHARACTER SET utf8mb4'
@@ -43,7 +43,7 @@ The last step compares every base table by extended checksum and counts views an
 
 The schema now has 25 tables. google_handoffs is the fourth operational table. It binds the browser confirmation code to the initiating app instance. The API stores the code hash, verified address, subject and expiry for the handoff. It deletes the row on successful exchange and clears expired rows on new callbacks. Provider tokens are not stored.
 
-For an older 23-table installation, the upgrade runner first applies db/migrations/002_google_handoff.sql. This additive migration is safe to repeat. New installations already include it. To roll the service back, disable Google and use the previous MySQL build while leaving the extra table intact.
+For an older 23-table installation, the upgrade runner first applies database/migrations/002_google_handoff.sql. This additive migration is safe to repeat. New installations already include it. To roll the service back, disable Google and use the previous MySQL build while leaving the extra table intact.
 
 Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_COOKIE_SECRET (at least 32 random characters, separate from CODE_SECRET) and GOOGLE_REDIRECT_URI on the server. Register the identical HTTPS URL ending in /v1/auth/google/callback with the provider. Configure the reverse proxy to avoid recording query strings on callback requests. No Google credentials are embedded in Flutter.
 
@@ -51,11 +51,11 @@ When enabled, the app opens the browser and asks the player to copy a single-use
 
 ## Automatic schema check
 
-Before accepting HTTP or WebSocket traffic, the API checks the selected database. It verifies the foundation tables and applies missing 002 through 006 scripts in order. Both the startup hook and `python -m server.upgrade` read the same files from db/migrations/. A named MySQL lock serializes concurrent upgrades. MySQL commits DDL implicitly, so retrying after an interruption checks each column again. Once current, startup skips DDL. An unexpected schema, lock timeout or insufficient privileges stops startup.
+Before accepting HTTP or WebSocket traffic, the API checks the selected database. It verifies the foundation tables and applies missing 002 through 006 scripts in order. Both the startup hook and `python -m backend.upgrade` read the same files from database/migrations/. A named MySQL lock serializes concurrent upgrades. MySQL commits DDL implicitly, so retrying after an interruption checks each column again. Once current, startup skips DDL. An unexpected schema, lock timeout or insufficient privileges stops startup.
 
 For existing databases, back up first. Run the command under a deployment identity with the needed CREATE and ALTER privileges if the runtime account is restricted. Use the usual MYSQL_* environment variables, then switch back to the normal application identity for Uvicorn. Use the default ASGI lifespan setting. External workers must be started after the deployment check.
 
-Fresh installs still use server/schema.sql. Upgrade 003 adds rated and expires_at to challenges. Existing rows without expiration become ineligible at upgrade. Keep sessions in UTC. Leave additive columns in place if rolling back application code.
+Fresh installs still use database/schema.sql. Upgrade 003 adds rated and expires_at to challenges. Existing rows without expiration become ineligible at upgrade. Keep sessions in UTC. Leave additive columns in place if rolling back application code.
 
 ### Temporary game chat (004)
 

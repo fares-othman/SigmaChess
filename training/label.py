@@ -3,7 +3,7 @@ import csv
 import sys
 import chess.engine
 import chess.pgn
-from server.engine import position, move_features
+from ai.engine import position, move_features
 
 def label(pgn, teacher, output):
     writer = csv.writer(output)

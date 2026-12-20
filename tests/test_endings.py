@@ -3,8 +3,8 @@ from unittest.mock import patch
 
 import chess
 
-from server.api import expire
-from server.rules import apply_move, claim_moves, claim_reason
+from backend.api import expire
+from backend.rules import apply_move, claim_moves, claim_reason
 
 
 class EndingsTest(TestCase):
@@ -37,7 +37,7 @@ class EndingsTest(TestCase):
         ]:
             game = {"state": "playing", "deadline": 100}
             board = chess.Board(fen)
-            with patch("server.api.finish") as finish, patch("server.api.freeze"):
+            with patch("backend.api.finish") as finish, patch("backend.api.freeze"):
                 self.assertFalse(expire(None, game, {}, board, 99))
                 self.assertTrue(expire(None, game, {}, board, 100))
                 finish.assert_called_once_with(None, game, {}, expected, "timeout", 100)

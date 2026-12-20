@@ -5,10 +5,10 @@ from unittest import TestCase
 
 import chess
 
-from server.ga import offspring, recommend
-from server.lines import Lines
-from server.position_models import PositionModels
-from server.versions import PILOT_SHA256
+from ai.ga import offspring, recommend
+from ai.lines import Lines
+from ai.position_models import PositionModels
+from ai.versions import PILOT_SHA256
 from tests.test_pso import request
 
 
@@ -57,7 +57,7 @@ class EvolutionTest(TestCase):
     def test_independent_report(self):
         from unittest.mock import Mock
 
-        from server.ai import compare
+        from ai.ai import compare
 
         models = Mock(digest="sample")
         models.ann.return_value = 11

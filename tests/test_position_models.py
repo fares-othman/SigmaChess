@@ -5,7 +5,7 @@ import unittest
 
 import chess
 
-from server.position_models import (
+from ai.position_models import (
     PositionModels,
     neural_features,
     svm_features,

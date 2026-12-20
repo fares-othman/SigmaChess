@@ -20,7 +20,7 @@ A command receipt is keyed by game, authenticated actor and commandId. Reusing t
 
 The server locks the game, verifies membership, receipt, deadline, turn and legality and stores UCI, SAN, new FEN, remaining milliseconds, next deadline, event and receipt in one transaction. With 600000 ms left, 3200 ms elapsed and a 5000 ms increment, the resulting time is 601800 ms. The current Sigma baseline replies inside this transaction. Move inference to a version-checked worker before increasing model latency.
 
-POST /games/{id}/draw accepts expectedVersion and action offer, accept, decline or claim. Only an opponent can answer. A subsequent move clears the offer. Claims support threefold repetition and the fifty-move rule already present on the board. A claim based on an intended future move is not implemented. Run python -m server.deadlines alongside the API to settle disconnected games.
+POST /games/{id}/draw accepts expectedVersion and action offer, accept, decline or claim. Only an opponent can answer. A subsequent move clears the offer. Claims support threefold repetition and the fifty-move rule already present on the board. A claim based on an intended future move is not implemented. Run python -m backend.deadlines alongside the API to settle disconnected games.
 
 ## Live snapshots and review
 
@@ -28,7 +28,7 @@ Connect to /v1/games/{id}/live using WSS in deployment. Allowed browser origins 
 
 The initial service queries MySQL versions every half second per connection. It does not yet publish a separate event stream or guarantee replay of each intermediate event. Reconnection reads the latest committed position. GET /games/{id}/moves returns the initial FEN and all persisted positions, including SAN and UCI. GET /me/history returns up to 20 completed matches and a next cursor for ?before=.
 
-Run python -m tests.live_smoke against a disposable MySQL _test database after resolving Flutter dependencies. It launches Uvicorn on loopback, seeds two temporary accounts and runs app/tool/live_smoke.dart with tokens passed through stdin. It needs no live email service.
+Run python -m tests.live_smoke against a disposable MySQL _test database after resolving Flutter dependencies. It launches Uvicorn on loopback, seeds two temporary accounts and runs frontend/tool/live_smoke.dart with tokens passed through stdin. It needs no live email service.
 
 ### Private history and player lookup
 

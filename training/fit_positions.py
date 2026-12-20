@@ -16,7 +16,7 @@ from sklearn.neural_network import MLPRegressor
 from sklearn.svm import LinearSVC
 from threadpoolctl import threadpool_limits
 
-from server.position_models import (
+from ai.position_models import (
     VERSION,
     PositionModels,
     neural_features,

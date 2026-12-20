@@ -5,8 +5,8 @@ import sys
 
 import chess
 
-from server.position_models import PositionModels
-from server.versions import PILOT_SHA256
+from ai.position_models import PositionModels
+from ai.versions import PILOT_SHA256
 
 
 def fit(models, rows):

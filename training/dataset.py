@@ -8,7 +8,7 @@ import random
 import chess
 import chess.engine
 
-from server.engine import position, move_features
+from ai.engine import position, move_features
 from .corpus import partition, stable_id
 
 COLUMNS = "game ply material placement centre turn gain check promotion destination fen uci cp preferred split".split()

@@ -1,8 +1,8 @@
 import unittest
 import chess
 from pydantic import ValidationError
-from server.contracts import Conflict, MoveCommand, MoveEvent, Snapshot
-from server.rules import apply_move
+from backend.contracts import Conflict, MoveCommand, MoveEvent, Snapshot
+from backend.rules import apply_move
 
 
 class Protocol(unittest.TestCase):

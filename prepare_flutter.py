@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 
 parser = argparse.ArgumentParser()
 parser.add_argument(
-    "--sync", action="store_true", help="Refresh client source files from app/"
+    "--sync", action="store_true", help="Refresh client source files from frontend/"
 )
 parser.add_argument("--offline", action="store_true", help="Use cached dependencies")
 args = parser.parse_args()
@@ -69,7 +69,7 @@ for path in (dest / "macos/Runner").glob("*.entitlements"):
     path.write_bytes(plistlib.dumps(data))
 
 shutil.copytree(
-    root / "app",
+    root / "frontend",
     dest,
     dirs_exist_ok=True,
     ignore=shutil.ignore_patterns(".dart_tool", "build", ".flutter-plugins*"),

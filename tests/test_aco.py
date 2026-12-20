@@ -1,8 +1,8 @@
 from random import Random
 from unittest import TestCase
 
-from server.aco import recommend
-from server.lines import Lines
+from ai.aco import recommend
+from ai.lines import Lines
 from tests.test_pso import request
 
 
