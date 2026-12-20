@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import Field
 
 from .compare import SearchRequest
-from .contracts import UCI, Contract, Nonnegative, Token
+from backend.contracts import UCI, Contract, Nonnegative, Token
 from .hybrid import HYBRID_VERSION, recommend
 from .position_models import PositionModels
 from .versions import PILOT_SHA256

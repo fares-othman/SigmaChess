@@ -10,8 +10,8 @@ from time import perf_counter
 import chess
 import chess.engine
 
-from server.engine import Engine
-from server.inference import HYBRID_VERSION, Request, checked_reply, load_weights
+from ai.engine import Engine
+from ai.inference import HYBRID_VERSION, Request, checked_reply, load_weights
 
 from .dataset import positions, rows
 

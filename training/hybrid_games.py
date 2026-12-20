@@ -6,10 +6,10 @@ from random import Random
 
 import chess
 
-from server.compare import SearchRequest
-from server.hybrid import recommend
-from server.position_models import PositionModels
-from server.versions import PILOT_SHA256
+from ai.compare import SearchRequest
+from ai.hybrid import recommend
+from ai.position_models import PositionModels
+from ai.versions import PILOT_SHA256
 
 
 def game(models, color, seed=42):

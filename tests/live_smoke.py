@@ -9,15 +9,15 @@ from threading import Thread
 from time import sleep
 
 import uvicorn
-from server.api import app
-from server.auth import new_session, CATEGORIES
-from server.database import db
+from backend.api import app
+from backend.auth import new_session, CATEGORIES
+from backend.database import db
 
 
 def create_player():
     name = "smoke" + secrets.token_hex(6)
     with db() as c:
-        from server.auth import hasher
+        from backend.auth import hasher
 
         c.execute(
             """INSERT INTO users(username,email,password_hash,first_name,last_name,
@@ -54,7 +54,7 @@ def run():
                 ["dart", f"-DAPI_URL=http://127.0.0.1:{port}", "tool/live_smoke.dart"],
                 input=json.dumps([create_player(), create_player()]),
                 text=True,
-                cwd="app",
+                cwd="frontend",
                 check=True,
                 timeout=50,
             )

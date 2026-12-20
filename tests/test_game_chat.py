@@ -3,8 +3,8 @@
 import os
 import unittest
 from fastapi.testclient import TestClient
-from server.api import app
-from server.database import db, one
+from backend.api import app
+from backend.database import db, one
 from tests.live_smoke import create_player
 
 
@@ -132,13 +132,13 @@ class GameChatTest(unittest.TestCase):
 
     def test_worker_rollback_then_offline_cleanup(self):
         from unittest.mock import patch
-        from server.deadlines import settle_due
+        from backend.deadlines import settle_due
 
         self.start()
         self.post(0, self.path, {"body": "still playing"})
         with db() as c:
             c.execute("UPDATE games SET deadline=NOW(3) WHERE game_id=%s", (self.gid,))
-        with patch("server.api.record", side_effect=RuntimeError("event failed")):
+        with patch("backend.api.record", side_effect=RuntimeError("event failed")):
             with self.assertRaisesRegex(RuntimeError, "event failed"):
                 settle_due()
         with db() as c:

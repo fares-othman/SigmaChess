@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import patch
 
-from server.inference import Request, infer
+from ai.inference import Request, infer
 from tests.test_hybrid import Sample
 from tests.test_pso import request
 
@@ -28,12 +28,12 @@ class ServiceTest(TestCase):
             infer(query(mode="review"), Sample())
         with self.assertRaises(ValueError):
             infer(query(movesUci=["e2e5"]), Sample())
-        with patch("server.inference.recommend") as run:
+        with patch("ai.inference.recommend") as run:
             self.assertEqual(infer(query(timeMs=0), Sample()).status, "timeout")
             run.assert_not_called()
 
     def test_deadline_and_terminal(self):
-        with patch("server.inference.perf_counter", side_effect=[0, 0, 3]):
+        with patch("ai.inference.perf_counter", side_effect=[0, 0, 3]):
             r = infer(query(), Sample())
             self.assertEqual(r.status, "timeout")
             self.assertIsNone(r.bestMove)
@@ -42,7 +42,7 @@ class ServiceTest(TestCase):
         self.assertEqual(r.mate.winner, "black")
 
     def test_stale_or_corrupt_reply_is_discarded(self):
-        from server.inference import checked_reply
+        from ai.inference import checked_reply
 
         req = query()
         board = req.position()
@@ -61,12 +61,12 @@ class ServiceTest(TestCase):
             with (
                 self.subTest(field=field),
                 patch(
-                    "server.inference.infer",
+                    "ai.inference.infer",
                     return_value=result.model_copy(update={field: value}),
                 ),
             ):
                 self.assertIsNone(checked_reply(req, Sample(), board))
-        with patch("server.inference.infer", side_effect=TimeoutError):
+        with patch("ai.inference.infer", side_effect=TimeoutError):
             self.assertIsNone(checked_reply(req, Sample(), board))
         self.assertEqual(board.ply(), 0)
         self.assertEqual(checked_reply(req, Sample(), board), result.bestMove)

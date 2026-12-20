@@ -7,7 +7,7 @@ from typing import Literal
 import chess
 from pydantic import Field
 
-from .contracts import Contract, Token, UCI
+from backend.contracts import Contract, Token, UCI
 from .engine import Engine, MATE
 
 

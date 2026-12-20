@@ -9,9 +9,9 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 import pymysql
 
-from server.api import app
-from server.database import db, one
-from server.rules import CONTROLS
+from backend.api import app
+from backend.database import db, one
+from backend.rules import CONTROLS
 
 
 @skipUnless(
@@ -25,7 +25,7 @@ class MySQLIntegration(TestCase):
         for p in [
             patch.dict(os.environ, CODE_SECRET=secrets.token_hex(32)),
             patch(
-                "server.auth.deliver",
+                "backend.auth.deliver",
                 lambda email, code, purpose: self.codes.update({email: code}),
             ),
         ]:
@@ -398,7 +398,7 @@ class MySQLIntegration(TestCase):
             self.post(path + "/local-finish", dict(outcome="draw"), a)["result"],
             "1/2-1/2",
         )
-        with patch("server.api.secrets.randbelow", return_value=1):
+        with patch("backend.api.secrets.randbelow", return_value=1):
             g = self.post("games", dict(mode="ai"), a)
         self.assertFalse(g["myWhite"])
         self.assertEqual(g["ply"], 1)
@@ -407,12 +407,12 @@ class MySQLIntegration(TestCase):
     def test_hybrid_both_colors(self):
         import chess
         from tests.test_hybrid import Sample
-        from server.inference import HYBRID_VERSION
+        from ai.inference import HYBRID_VERSION
 
         actor = self.account("pilot")
-        with patch("server.inference.configured", return_value=Sample()):
+        with patch("ai.inference.configured", return_value=Sample()):
             for black in (0, 1):
-                with patch("server.api.secrets.randbelow", return_value=black):
+                with patch("backend.api.secrets.randbelow", return_value=black):
                     game = self.post("games", {"mode": "ai"}, actor)
                 path = "games/" + game["id"]
                 self.assertEqual(game["myWhite"], not black)
@@ -444,7 +444,7 @@ class MySQLIntegration(TestCase):
 
     def test_rejected_opening_uses_one_recorded_fallback(self):
         from tests.test_hybrid import Sample
-        from server.inference import infer
+        from ai.inference import infer
 
         def stale(req, models):
             return infer(req, models).model_copy(
@@ -453,9 +453,9 @@ class MySQLIntegration(TestCase):
 
         actor = self.account("stale")
         with (
-            patch("server.inference.configured", return_value=Sample()),
-            patch("server.api.secrets.randbelow", return_value=1),
-            patch("server.inference.infer", side_effect=stale),
+            patch("ai.inference.configured", return_value=Sample()),
+            patch("backend.api.secrets.randbelow", return_value=1),
+            patch("ai.inference.infer", side_effect=stale),
         ):
             g = self.post("games", {"mode": "ai"}, actor)
             path = "games/" + g["id"]
@@ -471,7 +471,7 @@ class MySQLIntegration(TestCase):
             self.post(path + "/leave", {}, actor)
 
     def test_resumable_review(self):
-        from server.reviews import step
+        from backend.reviews import step
         from tests.test_hybrid import Sample
 
         a, b = self.account("review"), self.account("outsider")
@@ -487,10 +487,10 @@ class MySQLIntegration(TestCase):
             )
         self.post(path + "/local-finish", {"outcome": "draw"}, a)
         self.post(url, {}, b, 404)
-        with patch("server.inference.configured", return_value=Sample()):
+        with patch("ai.inference.configured", return_value=Sample()):
             self.assertEqual(self.post(url, {}, a)["nextPly"], 1)
             self.assertTrue(step(Sample(), gid))
-            with patch("server.inference.infer", side_effect=TimeoutError):
+            with patch("ai.inference.infer", side_effect=TimeoutError):
                 self.assertTrue(step(Sample(), gid))
             self.assertEqual(
                 self.post(url, {}, a), {"status": "queued", "nextPly": 2, "plies": 3}
@@ -515,9 +515,9 @@ class MySQLIntegration(TestCase):
         gid = self.post("games", {"mode": "local"}, a)["id"]
         path = "games/" + gid
         self.post(path + "/local-finish", {"outcome": "draw"}, a)
-        with patch("server.inference.configured", return_value=None):
+        with patch("ai.inference.configured", return_value=None):
             self.post(path + "/review", {}, a, 503)
-        with patch("server.inference.configured", return_value=Sample()):
+        with patch("ai.inference.configured", return_value=Sample()):
             self.assertEqual(self.post(path + "/review", {}, a)["status"], "done")
 
     def test_timeout_and_cancel(self):
@@ -722,7 +722,7 @@ class MySQLIntegration(TestCase):
                 raise RuntimeError("Discard test fixture")
 
     def test_disconnected_timeout(self):
-        from server.deadlines import settle_due
+        from backend.deadlines import settle_due
 
         a, b = self.account("gone"), self.account("away")
         g = self.post("games", dict(mode="random", timeControl="3+0"), a)
@@ -750,8 +750,8 @@ class MySQLIntegration(TestCase):
         self.assertEqual(self.get("me", b)["ratings"]["Blitz"], 1012)
 
     def test_google_exchange(self):
-        from server.google_login import save_identity
-        from server.auth import digest
+        from backend.google_login import save_identity
+        from backend.auth import digest
         from fastapi import HTTPException
 
         v = secrets.token_hex(32)
@@ -802,8 +802,8 @@ class MySQLIntegration(TestCase):
         from fastapi import FastAPI
         from fastapi.responses import RedirectResponse
         from unittest.mock import AsyncMock
-        from server.google_login import configure
-        from server.auth import digest
+        from backend.google_login import configure
+        from backend.auth import digest
         import re
 
         site = FastAPI()

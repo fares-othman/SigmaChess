@@ -8,9 +8,9 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from server.api import app
-from server.database import db, one
-from server.upgrade import upgrade
+from backend.api import app
+from backend.database import db, one
+from backend.upgrade import upgrade
 
 
 @unittest.skipUnless(
@@ -60,7 +60,7 @@ class UpgradeTest(unittest.TestCase):
             )
             self.assertEqual(row, dict(challenge_id=7, rated=0, expired=1))
             c.execute("UPDATE challenges SET rated=1,expires_at=NOW(3)+INTERVAL 1 DAY")
-        with patch("server.upgrade.apply_file", side_effect=AssertionError):
+        with patch("backend.upgrade.apply_file", side_effect=AssertionError):
             self.assertEqual(upgrade(), [])
         with db() as c:
             self.assertEqual(

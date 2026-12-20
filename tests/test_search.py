@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import chess
 
-from server.engine import Engine, MATE
+from ai.engine import Engine, MATE
 
 
 class SearchTest(unittest.TestCase):
@@ -65,7 +65,7 @@ class SearchTest(unittest.TestCase):
         depth_one = Engine(1).analyze(board)
         # Start, root, 20 leaves and completion check, next root, then timeout inside a push.
         ticks = iter([0.0] * 24)
-        with patch("server.search.perf_counter", side_effect=lambda: next(ticks, 1.0)):
+        with patch("ai.search.perf_counter", side_effect=lambda: next(ticks, 1.0)):
             partial = e.analyze(board, time_ms=100)
         self.assertTrue(partial.timed_out)
         self.assertEqual(partial.completed_depth, 1)
@@ -99,7 +99,7 @@ class SearchTest(unittest.TestCase):
                 e.analyze(board, **args)
 
     def test_developer_request_keeps_pre_move_position_and_validates_history(self):
-        from server.compare import SearchRequest, compare
+        from ai.compare import SearchRequest, compare
 
         req = SearchRequest(
             requestId="review-2",

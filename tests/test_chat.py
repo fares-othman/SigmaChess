@@ -2,9 +2,9 @@ import os
 import unittest
 
 from fastapi.testclient import TestClient
-from server.api import app
-from server.auth import new_session
-from server.database import db, one
+from backend.api import app
+from backend.auth import new_session
+from backend.database import db, one
 from tests.live_smoke import create_player
 
 

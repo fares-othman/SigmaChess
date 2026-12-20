@@ -137,6 +137,6 @@ def train(frame):
 
 if __name__ == "__main__":
     model = train(pd.read_csv(sys.argv[1]))
-    p = Path(__file__).resolve().parents[1] / "server" / "engine_v1.json"
+    p = Path(__file__).resolve().parents[1] / "ai" / "engine_v1.json"
     p.with_suffix(".tmp").write_text(json.dumps(model))
     p.with_suffix(".tmp").replace(p)

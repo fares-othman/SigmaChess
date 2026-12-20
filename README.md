@@ -6,7 +6,7 @@ Flutter client, FastAPI server and Python chess engine. MySQL 8.4 is the only ap
 
 ### Upgrading an existing MySQL installation
 
-FastAPI checks MySQL before serving requests. It applies missing upgrades 002 through 006 once on supported older installations when the account has the required DDL permissions. Current schemas need no DDL privileges. For production, back up first and run `python -m server.upgrade` as a deployment step with a separate migration account, then start the API with the restricted runtime account. See [upgrade notes](docs/mysql.md). Ship db/migrations/ with the server.
+FastAPI checks MySQL before serving requests. It applies missing upgrades 002 through 006 once on supported older installations when the account has the required DDL permissions. Current schemas need no DDL privileges. For production, back up first and run `python -m backend.upgrade` as a deployment step with a separate migration account, then start the API with the restricted runtime account. See [upgrade notes](docs/mysql.md). Ship database/migrations/ with the server.
 
 ### Run the API
 
@@ -14,11 +14,11 @@ Use Python 3.12 and the MySQL 8.4 client and server. Create an empty schema once
 
 ```sh
 mysql -u sigma_admin -p -e 'CREATE DATABASE sigma CHARACTER SET utf8mb4'
-mysql -u sigma_admin -p sigma < server/schema.sql
+mysql -u sigma_admin -p sigma < database/schema.sql
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -r server/requirements.txt
-python -m uvicorn server.api:app --host 127.0.0.1 --port 8000
+python -m pip install -r backend/requirements.txt
+python -m uvicorn backend.api:app --host 127.0.0.1 --port 8000
 ```
 
 Before starting the server set the environment variables in [the setup guide](docs/mysql.md). On Windows activate with .venv\Scripts\Activate.ps1 and run schema.sql from MySQL Workbench with sigma selected. Use a separate app user with SELECT, INSERT, UPDATE and DELETE on sigma.*. Keep database credentials and mail credentials on the server. The API is available at http://127.0.0.1:8000/docs locally.
@@ -34,9 +34,9 @@ flutter run -d chrome --web-port 8080 --dart-define=API_URL=http://127.0.0.1:800
 
 Without API_URL, choose a play mode to preview the opening. Use the globe or Menu to switch between Arabic and English. The language follows the device on first use and can be saved independently of the signed-in account. The Friends tab supports direct challenges and private invitations by code. Puzzles, themes and subscriptions have preview pages only.
 
-To check the UI locally, run `flutter pub get`, `dart analyze` and `flutter test --no-pub` in app/ without an API_URL override. The match request tests inject an in-memory HTTP client.
+To check the UI locally, run `flutter pub get`, `dart analyze` and `flutter test --no-pub` in frontend/ without an API_URL override. The match request tests inject an in-memory HTTP client.
 
-For physical devices use the reachable HTTPS API origin without a trailing slash or /v1. The generated client/ directory is ignored. Edit app/ and refresh the generated copy using `python prepare_flutter.py --sync`. Session tokens live in memory. Sign in after reopening to recover an active game.
+For physical devices use the reachable HTTPS API origin without a trailing slash or /v1. The generated client/ directory is ignored. Edit frontend/ and refresh the generated copy using `python prepare_flutter.py --sync`. Session tokens live in memory. Sign in after reopening to recover an active game.
 
 ### Friends and challenges
 
@@ -56,11 +56,11 @@ Open My games from the history icon. Filter by time category, game type, rated s
 - [Move contract](docs/protocol.md)
 - [Original 58-file archive](sources/README.md). Its historical code and PDFs remain unchanged. They are excluded from runtime and test discovery.
 - Run `python -m unittest discover -s tests -v` and check the skip count. MySQL integration cases require an initialized database ending in _test.
-- In app/ run `flutter pub get`, `dart analyze` and `flutter test`.
+- In frontend/ run `flutter pub get`, `dart analyze` and `flutter test`.
 
 This development branch has no production deployment. Google sign-in and production mail delivery require real provider configuration and staging tests. No personal account or game records were imported.
 
-Run `python -m server.deadlines` in another process with the same MySQL configuration to settle games even when both players are offline. The server also checks deadlines when a player connects or submits a command.
+Run `python -m backend.deadlines` in another process with the same MySQL configuration to settle games even when both players are offline. The server also checks deadlines when a player connects or submits a command.
 
 For deterministic search comparisons and timing reports, see [Search comparison](docs/search.md).
 

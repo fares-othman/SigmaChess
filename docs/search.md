@@ -3,7 +3,7 @@
 Run locally with the server dependencies installed. No public endpoint or developer access is enabled by this command.
 
 ```sh
-python -m server.compare <<'JSON'
+python -m ai.compare <<'JSON'
 {"requestId":"review-2","mode":"developer","task":"review","startFen":"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","movesUci":["a2a3"],"playedMove":"a7a6","depthPlies":4,"timeMs":250,"seed":7}
 JSON
 ```
@@ -27,7 +27,7 @@ The live server keeps depth three and caps search at two seconds, reserving 75 m
 
 ## Independent PSO candidates (S58)
 
-Run `python -m server.pso` with the same JSON input as the comparison command. This local tool can be used without a model file or database. It does not change the live opponent.
+Run `python -m ai.pso` with the same JSON input as the comparison command. This local tool can be used without a model file or database. It does not change the live opponent.
 
 Each particle has a preference and velocity for every legal root move. Up to eight particles start at distinct moves with seeded tie breaking and priority for promotions, checks and captures. Particles move toward personal and swarm leaders. One explorer visits an unseen move each round. Each depth runs up to six rounds, scoring each distinct candidate once with fixed material and piece-square evaluation and Alpha-Beta replies. White maximizes and Black minimizes. This is a sampled shortlist and can miss a stronger move.
 
@@ -46,14 +46,14 @@ Using seed 42, two plies and 250 ms per position, the run completed all 94 held-
 
 ### S59 • Ant colony replies
 
-Feed the same developer JSON to `python -m server.aco`. Each of five
+Feed the same developer JSON to `python -m ai.aco`. Each of five
 rounds samples one line per root, favoring captures, checks, promotions
 and reinforced edges. Local pheromone evaporates by 35% per round.
 Only completed rounds count. White maximizes and Black minimizes over
 sampled continuations. A mate in a sampled line can have unsampled
 defenses. This is not a forced mate proof.
 
-Pass `selector=server.aco.recommend` to training.benchmark_pso.benchmark
+Pass `selector=ai.aco.recommend` to training.benchmark_pso.benchmark
 with the PSO pilot inputs. At 2 plies, 250 ms, seed 42, all 94 returned,
 16 agreed first and 39 in five, mean teacher loss 163.55 cp, median
 48.23 ms and p95 68.65 ms locally. Capture weighting was adjusted after
@@ -62,21 +62,21 @@ exploratory measurements and use fresh data before deployment.
 
 ### S60 • Genetic lines and model identity
 
-`python -m server.ga` reads the same JSON. Each root keeps its backed-up
+`python -m ai.ga` reads the same JSON. Each root keeps its backed-up
 line. Five generations use elite donors, single-point crossover and
 mutation, repairing illegal inherited moves against the new position.
 At depth one there is no suffix to evolve. Using the S59 benchmark with
-`selector=server.ga.recommend`, 94/94 returned, 16 first choices, 42 in
+`selector=ai.ga.recommend`, 94/94 returned, 16 first choices, 42 in
 five, mean teacher loss 198.64 cp, median 37.57 ms and p95 55.06 ms.
 These pilot results do not establish playing strength.
 
-`python -m server.ai path/to/model.json < request.json` checks the pilot
+`python -m ai.ai path/to/model.json < request.json` checks the pilot
 file against the SHA-256 recorded in docs/position-pilot.json before
 running all five independent comparisons. ANN and SVM score the input
 board once each. PSO, ACO and GA each get a fresh fixed evaluator and the
 full requested time budget, so total runtime can exceed one budget.
 Model files remain external. Record new algorithm identifiers in
-server/versions.py when changing their behavior.
+ai/versions.py when changing their behavior.
 
 ### S61 • Offline hybrid pilot
 
@@ -85,7 +85,7 @@ the recorded digest. The weights and original corpus remain external.
 
 ```sh
 python -m training.blend model.json positions.csv
-python -m server.hybrid model.json < request.json
+python -m ai.hybrid model.json < request.json
 python -m training.hybrid_games model.json
 ```
 

@@ -1,7 +1,7 @@
 import unittest
 import chess
-from server.rules import CONTROLS, apply_move
-from server.engine import Engine
+from backend.rules import CONTROLS, apply_move
+from ai.engine import Engine
 
 
 class Baseline(unittest.TestCase):
@@ -52,7 +52,7 @@ class Baseline(unittest.TestCase):
 
     def test_http(self):
         from fastapi.testclient import TestClient
-        from server.api import app
+        from backend.api import app
 
         with TestClient(app) as client:
             self.assertEqual(
@@ -60,7 +60,7 @@ class Baseline(unittest.TestCase):
             )
 
     def test_material(self):
-        from server.rules import material
+        from backend.rules import material
 
         b = chess.Board()
         for uci in "e2e4 a7a6 e4e5 d7d5 e5d6".split():

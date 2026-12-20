@@ -3,8 +3,8 @@ from unittest.mock import patch
 
 import chess
 
-from server.hybrid import recommend
-from server.search import _Expired
+from ai.hybrid import recommend
+from ai.search import _Expired
 from tests.test_pso import request
 
 
@@ -54,7 +54,7 @@ class HybridTest(TestCase):
         r = recommend(request(timeMs=0), Sample())
         self.assertEqual(r["status"], "partial")
         self.assertIsNone(r["bestMove"])
-        with patch("server.hybrid.evolve", side_effect=_Expired):
+        with patch("ai.hybrid.evolve", side_effect=_Expired):
             r = recommend(request(), Sample())
         self.assertEqual(r["status"], "partial")
         self.assertEqual(r["candidates"], r["stages"]["ACO"])

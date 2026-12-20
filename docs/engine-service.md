@@ -1,7 +1,7 @@
 
 ### S62 • Bounded Python inference for play and review
 
-Use server.inference.Request and infer(request, models) inside the backend.
+Use ai.inference.Request and infer(request, models) inside the backend.
 Load the pinned pilot with configured() via SIGMA_HYBRID_MODEL. Leave it
 unset to keep the starter. A 0–2000 ms cooperative search budget includes
 position validation, excluding model startup. Late results return timeout
@@ -44,7 +44,7 @@ by machine. The small mixed result does not justify default promotion.
 ### S66 • Resumable MySQL analysis per half-move
 
 Set SIGMA_HYBRID_MODEL on both the API and a separate worker running
-python -m server.reviews. Only participants may POST /v1/games/{gid}/review
+python -m backend.reviews. Only participants may POST /v1/games/{gid}/review
 for a finished game. Repeat the request to read progress or retry a failed
 job. Empty games finish immediately. The worker uses FOR UPDATE SKIP LOCKED.
 One transaction stores the best line score and advances nextPly. The first

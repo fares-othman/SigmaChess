@@ -8,7 +8,7 @@ from pymysql import MySQLError
 from .database import db, one
 
 LOG = logging.getLogger("uvicorn.error")
-MIGRATIONS = Path(__file__).resolve().parents[1] / "db" / "migrations"
+MIGRATIONS = Path(__file__).resolve().parents[1] / "database" / "migrations"
 BASE = {
     "challenges": {
         "challenge_id",
@@ -38,7 +38,7 @@ def pending(c):
     for table, required in BASE.items():
         if not required.issubset(tables.get(table, {})):
             raise RuntimeError(
-                "Expected a Sigma Chess database. Check MYSQL_DATABASE and initialize empty schemas with server/schema.sql."
+                "Expected a Sigma Chess database. Check MYSQL_DATABASE and initialize empty schemas with database/schema.sql."
             )
     steps = []
     if "google_handoffs" not in tables:
@@ -114,7 +114,7 @@ def upgrade():
                     apply_file(c, script)
                 except MySQLError as exc:
                     raise RuntimeError(
-                        f"MySQL upgrade {script} failed. Run python -m server.upgrade with the migration account before restarting."
+                        f"MySQL upgrade {script} failed. Run python -m backend.upgrade with the migration account before restarting."
                     ) from exc
             if pending(c):
                 raise RuntimeError("Incomplete MySQL upgrade. Refusing to start.")
