@@ -42,6 +42,8 @@ class _Search:
         self.deadline, self.budget = deadline, budget
         self.capacity, self.qdepth, self.policy = capacity, qdepth, policy
         self.table = {}
+        self.selective = getattr(policy, "selective", False)
+        self.in_null = False
         self.nodes = self.qnodes = self.cutoffs = self.hits = 0
 
     def visit(self, b, d, a, z, p):
@@ -72,7 +74,22 @@ class _Search:
                 a = max(a, best)
                 moves = [m for m in moves if m.promotion or b.is_capture(m)]
         else:
-            if self.capacity:
+            if (
+                self.selective
+                and not self.in_null
+                and self.policy.try_null(b, d, a, z, p)
+            ):
+                b.push(chess.Move.null())
+                self.in_null = True
+                try:
+                    probe, _ = self.visit(b, d - 3, -z, 1 - z, p + 1)
+                finally:
+                    self.in_null = False
+                    b.pop()
+                if -probe >= z:
+                    self.cutoffs += 1
+                    return z, ()
+            if self.capacity and not self.in_null:
                 # Fivefold repetition needs at least sixteen reversible plies.
                 # Include ply for mate distances and clock for automatic draws.
                 clock = b.halfmove_clock
@@ -98,8 +115,17 @@ class _Search:
         elif hint in moves:
             moves.insert(0, moves.pop(moves.index(hint)))
         for i, m in enumerate(moves):
+            reduction = 0
+            if self.selective and i and d > 0 and not self.in_null:
+                reduction = self.policy.reduction(b, m, d, i, a, z, p)
+                if reduction is None:
+                    continue
             b.push(m)
             try:
+                if reduction:
+                    probe, _ = self.visit(b, d - 1 - reduction, -a - 1, -a, p + 1)
+                    if -probe <= a:
+                        continue
                 # Scout subsequent moves, then verify improvements at full width.
                 narrow = i > 0 and d > 0 and a + 1 < z
                 value, pv = self.visit(b, d - 1, -a - 1 if narrow else -z, -a, p + 1)
