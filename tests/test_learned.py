@@ -74,3 +74,55 @@ class LearnedTests(TestCase):
             (folder / "sigma-gm-v2.json").write_text(json.dumps(meta))
             with self.assertRaisesRegex(ValueError, "leakage"):
                 list(samples(folder))
+
+    def test_train_export_reload(self):
+        from importlib.util import find_spec
+        from ai.learned import fit
+        import random
+
+        if find_spec("sklearn") is None:
+            self.skipTest("Offline fitting requires scikit-learn")
+        rng = random.Random(42)
+        seen = set()
+        with TemporaryDirectory() as d:
+            folder = Path(d)
+            meta = dict(version="sigma-gm-v2", perspective="white", files={})
+            for split, n in [("train", 512), ("validation", 30), ("test", 30)]:
+                records = []
+                b = chess.Board()
+                while len(records) < n:
+                    if b.is_game_over() or b.ply() > 50:
+                        b.reset()
+                    b.push(rng.choice(list(b.legal_moves)))
+                    key = " ".join(b.fen().split()[:4])
+                    if key in seen or b.is_game_over():
+                        continue
+                    seen.add(key)
+                    records.append(
+                        json.dumps(
+                            dict(
+                                fen=b.fen(),
+                                game=split,
+                                cp=len(records) % 30,
+                                split=split,
+                            )
+                        )
+                    )
+                name = f"sigma-gm-v2-{split}.jsonl.gz"
+                data = gzip.compress("\n".join(records).encode())
+                (folder / name).write_bytes(data)
+                meta["files"][name] = hashlib.sha256(data).hexdigest()
+            (folder / "sigma-gm-v2.json").write_text(json.dumps(meta))
+            report = fit(folder, folder)
+            model = Model(folder / (VERSION + ".json"), report["sha256"])
+            self.assertEqual(report["train"], 512)
+            for name in ("ANN", "NNUE", "SVM", "blend"):
+                errors = []
+                for line in records:
+                    row = json.loads(line)
+                    errors.append(
+                        abs(model.scores(chess.Board(row["fen"]))[name] - row["cp"])
+                    )
+                self.assertAlmostEqual(
+                    sum(errors) / len(errors), report["mae"][name]["test"]
+                )
