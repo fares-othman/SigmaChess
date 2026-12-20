@@ -43,7 +43,7 @@ See docs/mysql.md, docs/protocol.md and .github/workflows/sigma.yml for reproduc
 1. Run real SMTP and Google flows on HTTPS staging. Add durable session restoration on supported platforms, token rotation and route-level abuse protection. The current client stores its token only in memory and can recover an active match after signing back in.
 2. Complete screen-by-screen mobile and desktop acceptance. The tested layouts are 320×640, 360×800, 900×700 and 1440×900 widget surfaces. Native builds and physical devices are unverified.
 3. Add a moderation workflow for submitted reports. Verify invitation delivery with two physical devices.
-4. Benchmark matching and live subscriptions before scaling. They use a serialized queue and MySQL version polling. The event log has no separate delivery worker. The starter engine runs inside the move transaction. Complete independent models, hybrid inference, review jobs and developer diagnostics before release.
+4. Benchmark matching and live subscriptions before scaling. They use a serialized queue and MySQL version polling. The event log has no separate delivery worker. The starter engine runs inside the move transaction. Validate the offline pilot against a fresh baseline, integrate the hybrid service and complete review jobs and developer diagnostics before release.
 5. Confirm the provisional rating policy (K=24 and fixed AI baseline 1000), host, domain, physical restore drill and deployment approvals. No deployment, public release or automatic scheduler has been created.
 
 ## Resume
