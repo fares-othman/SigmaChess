@@ -582,6 +582,79 @@ class MySQLIntegration(TestCase):
         self.assertEqual(self.get(path + "/moves", a)["items"][0]["san"], "e4")
         self.get(path + "/moves", other, 404)
 
+    def test_intended_claim_does_not_play_the_move(self):
+        a = self.account("announced")
+        game = self.post("games", dict(mode="local"), a)
+        path = "games/" + game["id"]
+        for i, uci in enumerate("g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1".split()):
+            game = self.post(
+                path + "/moves",
+                dict(expectedPly=i, expectedVersion=i, commandId=str(i), uci=uci),
+                a,
+            )
+        self.assertFalse(game["canClaim"])
+        self.assertEqual(game["claimMoves"], ["f6g8"])
+        for move in ("0000", "f6f8", "a7a6"):
+            self.post(
+                path + "/draw",
+                dict(action="claim", expectedVersion=7, intendedMove=move),
+                a,
+                409,
+            )
+        self.post(
+            path + "/draw",
+            dict(action="claim", expectedVersion=6, intendedMove="f6g8"),
+            a,
+            409,
+        )
+        end = self.post(
+            path + "/draw",
+            dict(action="claim", expectedVersion=7, intendedMove="f6g8"),
+            a,
+        )
+        self.assertEqual(
+            (end["reason"], end["ply"], end["fen"]), ("threefold", 7, game["fen"])
+        )
+        self.assertEqual(end["claimMoves"], [])
+
+    def test_draw_accept_and_resign_only_finish_once(self):
+        from threading import Barrier
+
+        a, b = self.account("draw"), self.account("resign")
+        g = self.post("games", dict(mode="friend"), a)
+        self.post("games", dict(mode="friend", code=g["code"]), b)
+        path = "games/" + g["id"]
+        self.post(path + "/draw", dict(action="offer", expectedVersion=0), a)
+        ready = Barrier(2)
+
+        def run(accept):
+            ready.wait(timeout=5)
+            if accept:
+                return self.api.post(
+                    "/v1/" + path + "/draw",
+                    json=dict(action="accept", expectedVersion=1),
+                    headers=b,
+                ).status_code
+            return self.api.post(
+                "/v1/" + path + "/leave", json={}, headers=a
+            ).status_code
+
+        with ThreadPoolExecutor(2) as pool:
+            accept, resign = pool.map(run, [True, False])
+        self.assertIn(accept, (200, 409))
+        self.assertEqual(resign, 200)
+        end = self.get(path, a)
+        self.assertEqual(end["reason"], "agreement" if accept == 200 else "resign")
+        with db() as c:
+            self.assertEqual(
+                one(
+                    c,
+                    "SELECT COUNT(*) AS n FROM game_events WHERE game_id=%s AND event_type='game.finished'",
+                    (g["id"],),
+                )["n"],
+                1,
+            )
+
     def test_claim(self):
         a = self.account("repeat")
         g = self.post("games", dict(mode="local"), a)

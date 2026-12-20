@@ -30,8 +30,8 @@ S28,19/01/2027,نبض الاتصال وإعادة الاشتراك واستعا�
 S29,20/01/2027,إعادة نشر الأحداث بعد الأعطال وإزالة المكرر,مباراة عشوائية بين جهازين تنتهي بنفس النتيجة والسجل,partial,Snapshot recovery and command deduplication work. Event publisher pending
 S30,21/01/2027,تجربة عميلين مع فقد اتصال وتأخر إقرار,مباراة عشوائية بين جهازين تنتهي بنفس النتيجة والسجل,partial,Local loopback transport passed. Physical two-device trial pending
 S31,24/01/2027,موعد الدور من الخادم وتعويض تأخر العرض,تزامن الاستسلام وقبول التعادل ينتج نهاية واحدة,partial,Server deadline and local ticking. Latency calibration pending
-S32,25/01/2027,انتهاء الوقت والكش مات والجمود ونقص العتاد,تزامن الاستسلام وقبول التعادل ينتج نهاية واحدة,partial,Rules engine and offline expiration worker. Additional edge fixtures pending
-S33,26/01/2027,عرض التعادل والرد والمطالبة والتكرار,تزامن الاستسلام وقبول التعادل ينتج نهاية واحدة,partial,"Offers, answers and current position claims. Intended move claims pending"
+S32,25/01/2027,انتهاء الوقت والكش مات والجمود ونقص العتاد,تزامن الاستسلام وقبول التعادل ينتج نهاية واحدة,done,Endgame checks and announced draw claims
+S33,26/01/2027,عرض التعادل والرد والمطالبة والتكرار,تزامن الاستسلام وقبول التعادل ينتج نهاية واحدة,done,Endgame checks and announced draw claims
 S34,27/01/2027,الاستسلام والخروج وإعادة اللعب وشاشة النتيجة,تزامن الاستسلام وقبول التعادل ينتج نهاية واحدة,partial,"Results, resignation and new game. Rematch pending"
 S35,28/01/2027,تسوية ست فئات تصنيف مرة واحدة وحفظ قبل وبعد,تزامن الاستسلام وقبول التعادل ينتج نهاية واحدة,done,Six categories and single settlement tests
 S36,31/01/2027,البحث وطلبات الصداقة وقبولها وإلغاؤها,لا يتخطى المحظور صلاحيات الدعوة ولا تتغير النقاط محليًا,done,Verified player search and request permissions tested in MySQL and Flutter
