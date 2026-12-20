@@ -954,3 +954,18 @@ async def live(socket: WebSocket, gid: UUID):
         return
     except (HTTPException, ValueError, KeyError, asyncio.TimeoutError):
         await socket.close(code=1008)
+
+
+@app.post("/v1/games/{gid}/review")
+def request_review(gid: UUID, uid=Depends(viewer)):
+    from .reviews import enqueue
+
+    with db() as c:
+        g, _, board = load(c, str(gid), uid)
+        if g["state"] != "finished":
+            raise HTTPException(409, "Finish the game before review.")
+        if inference.configured() is None:
+            raise HTTPException(503, "Review model unavailable.")
+        return enqueue(c, str(gid), len(board.move_stack)) | {
+            "plies": len(board.move_stack)
+        }
