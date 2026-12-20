@@ -41,6 +41,7 @@ class _Search:
     def __init__(self, deadline, budget, capacity, qdepth, policy):
         self.deadline, self.budget = deadline, budget
         self.capacity, self.qdepth, self.policy = capacity, qdepth, policy
+        self.evaluate = getattr(policy, "evaluate", static)
         self.table = {}
         self.selective = getattr(policy, "selective", False)
         self.in_null = False
@@ -65,10 +66,10 @@ class _Search:
         if d <= 0:
             # Hard cap even on repeated checks. Before it, search every evasion.
             if d == -self.qdepth:
-                return sign * static(b), ()
+                return sign * self.evaluate(b), ()
             moves = list(b.legal_moves)
             if not b.is_check():
-                best = sign * static(b)
+                best = sign * self.evaluate(b)
                 if best >= z:
                     return best, ()
                 a = max(a, best)
