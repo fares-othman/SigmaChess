@@ -77,3 +77,35 @@ board once each. PSO, ACO and GA each get a fresh fixed evaluator and the
 full requested time budget, so total runtime can exceed one budget.
 Model files remain external. Record new algorithm identifiers in
 server/versions.py when changing their behavior.
+
+### S61 • Offline hybrid pilot
+
+Run from the repository root with locally trained pilot weights matching
+the recorded digest. The weights and original corpus remain external.
+
+```sh
+python -m training.blend model.json positions.csv
+python -m server.hybrid model.json < request.json
+python -m training.hybrid_games model.json
+```
+
+A 0.1 grid search on 3,333 validation examples minimized mean absolute
+error at 40% ANN and 60% calibrated SVM (194.21 cp). The hybrid scores
+every legal root, retains the initial leader in PSO and reserves a slot
+for diversity. ACO samples replies. GA refines the same tree without
+discarding previously discovered defenses. Depth one skips both suffix
+stages. Each request has one search deadline. A partial response uses the
+last complete ranking or no move if even the root pass timed out.
+
+Review retains the played move and reports loss from the mover's side.
+Scores are White-relative. Mate distances are separate, with no cp loss
+when either value is mate. Sampled lines can miss defenses. Classification
+and live serving remain separate tasks.
+
+[Two replayable games](hybrid-games.json) at depth two, seed 42 and
+2,000 ms per move ended in checkmate after 37 and 48 plies vs a random
+player. All 43 hybrid moves were legal. This checks integration only.
+On the same exploratory 94 positions as S59, 2 plies and 250 ms, all
+completed, 26 first choices, 37 in five, mean loss 94.12 cp, median
+18.40 ms and p95 21.20 ms locally. Independent evaluation against
+the live baseline on fresh examples remains S65.
