@@ -94,3 +94,27 @@ def infer(req: Request, models):
             )
         },
     )
+
+
+def register_model(c):
+    """Use the same identity in seats and review jobs across restarts."""
+    c.execute(
+        """INSERT INTO ai_models(name,version) VALUES('Sigma',%s)
+           ON DUPLICATE KEY UPDATE model_id=LAST_INSERT_ID(model_id)""",
+        (HYBRID_VERSION,),
+    )
+    return c.lastrowid
+
+
+def play_request(game, board, budget):
+    return Request(
+        requestId=f"{game['game_id']}_{game['version']}",
+        version=game["version"],
+        mode="play",
+        task="play",
+        startFen=game["initial_fen"],
+        movesUci=[move.uci() for move in board.move_stack],
+        depthPlies=2,
+        timeMs=int(budget),
+        seed=42,
+    )

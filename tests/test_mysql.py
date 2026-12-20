@@ -404,6 +404,44 @@ class MySQLIntegration(TestCase):
         self.assertEqual(g["ply"], 1)
         self.post("games/" + g["id"] + "/leave", {}, a)
 
+    def test_hybrid_both_colors(self):
+        import chess
+        from tests.test_hybrid import Sample
+        from server.inference import HYBRID_VERSION
+
+        actor = self.account("pilot")
+        with patch("server.inference.configured", return_value=Sample()):
+            for black in (0, 1):
+                with patch("server.api.secrets.randbelow", return_value=black):
+                    game = self.post("games", {"mode": "ai"}, actor)
+                path = "games/" + game["id"]
+                self.assertEqual(game["myWhite"], not black)
+                self.assertEqual(game["ply"], black)
+                self.assertEqual(self.get(path, actor)["moves"], game["moves"])
+                board = chess.Board()
+                for m in game["moves"]:
+                    board.push_uci(m)
+                cmd = {
+                    "expectedVersion": game["version"],
+                    "expectedPly": black,
+                    "commandId": "opening",
+                    "uci": next(iter(board.legal_moves)).uci(),
+                }
+                after = self.post(path + "/moves", cmd, actor)
+                self.assertEqual(after["ply"], black + 2)
+                self.assertEqual(self.post(path + "/moves", cmd, actor), after)
+                for m in after["moves"][black:]:
+                    board.push_uci(m)
+                self.assertEqual(after["fen"], board.fen())
+                with db() as c:
+                    row = one(
+                        c,
+                        "SELECT version FROM game_seats JOIN ai_models USING(model_id) WHERE game_id=%s",
+                        (game["id"],),
+                    )
+                    self.assertEqual(row["version"], HYBRID_VERSION)
+                self.post(path + "/leave", {}, actor)
+
     def test_timeout_and_cancel(self):
         a = self.account("timer")
         q = self.post("games", dict(mode="random"), a)
