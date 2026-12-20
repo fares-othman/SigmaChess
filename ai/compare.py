@@ -4,10 +4,10 @@ import json
 import sys
 from typing import Literal
 
-import chess
 from pydantic import Field
 
 from backend.contracts import Contract, Token, UCI
+from .core import Position
 from .engine import Engine, MATE
 
 
@@ -23,24 +23,16 @@ class SearchRequest(Contract):
     seed: int
 
     def position(self):
-        board = chess.Board(self.startFen)
-        if not board.is_valid():
-            raise ValueError("Invalid starting position")
+        state = Position(self.startFen)
         for uci in self.movesUci:
-            if board.is_game_over():
-                raise ValueError("Move after game end")
-            move = board.parse_uci(uci)
-            if move.uci() != uci:
-                raise ValueError("Illegal UCI move")
-            board.push(move)
+            state.make(uci)
         if self.task == "review":
-            if not self.playedMove or board.is_game_over():
+            if not self.playedMove or state.board.is_game_over():
                 raise ValueError("Review requires a legal played move")
-            if board.parse_uci(self.playedMove).uci() != self.playedMove:
-                raise ValueError("Illegal played move")
+            state.parse(self.playedMove)
         elif self.playedMove is not None:
             raise ValueError("Play requires a null playedMove")
-        return board
+        return state.board
 
 
 def serialize(run):
