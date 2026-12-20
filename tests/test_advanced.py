@@ -83,3 +83,16 @@ class AdvancedTests(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 analyze(chess.Board(), **kw)
+
+    def test_positional_terms(self):
+        from ai.evaluation import breakdown
+
+        for fen, term in [
+            ("7k/8/8/3N4/2P5/8/8/7K w - - 0 1", "outposts"),
+            ("7k/2P5/8/8/8/8/8/7K w - - 0 1", "promotion"),
+            ("7k/R7/8/8/8/8/8/7K w - - 0 1", "rook_activity"),
+            ("7k/8/8/8/pp6/8/2P5/7K w - - 0 1", "backward"),
+        ]:
+            b = chess.Board(fen)
+            self.assertNotEqual(breakdown(b)[term], 0)
+            self.assertEqual(breakdown(b)[term], -breakdown(b.mirror())[term])
