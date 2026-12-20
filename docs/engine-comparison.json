@@ -1,0 +1,26 @@
+{
+  "teacher": "Stockfish 15.1",
+  "teacherDepth": 8,
+  "white": 19,
+  "black": 21,
+  "modelSha256": "31a222aa41ae5bb2db369e4ea134873ffad227ce7a9db202ff39caa102031204",
+  "budgetMs": 250,
+  "results": {
+    "engine_v1": {
+      "positions": 40,
+      "firstChoice": 8,
+      "meanLossCp": 124.58,
+      "medianMs": 104.02,
+      "p95Ms": 199.72,
+      "incomplete": 2
+    },
+    "hybrid-1": {
+      "positions": 40,
+      "firstChoice": 6,
+      "meanLossCp": 105.95,
+      "medianMs": 24.24,
+      "p95Ms": 31.57,
+      "incomplete": 0
+    }
+  }
+}

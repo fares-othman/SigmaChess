@@ -24,3 +24,19 @@ the wrong request, version, ply, model or digest. Reject late and illegal
 replies. Recheck the authoritative clock before any move. If time remains
 and a response is unusable, play the first legal UCI in lexical order
 and mark engineFallback in the move event. An expired clock ends play.
+
+### S65 • Paired engine benchmark on 40 later positions
+
+Run python -m training.compare_engines games.json stockfish model.json
+with the manifest and model described in docs/training.md. See
+[the measurement](engine-comparison.json). Both engines receive 250 ms
+per position with the live depths (starter 3, hybrid 2). Stockfish 15.1
+at depth 8 scores every legal move. Exclude positions with mate labels.
+Ply 49 or 50 comes from the existing test games beyond the earlier
+label range. This is a new position sample within the same corpus.
+
+Across 19 White and 21 Black turns the starter matched 8 first choices
+and the hybrid 6. Mean loss was 124.58 and 105.95 cp respectively.
+Median search time was 104.02 and 24.24 ms. Two starter searches
+returned a shallower result. The hybrid had no timeouts. Timing varies
+by machine. The small mixed result does not justify default promotion.
