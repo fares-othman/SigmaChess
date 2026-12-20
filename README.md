@@ -1,5 +1,7 @@
 # Sigma Chess
 
+[Engine V2 setup and path map](docs/phase0.md) · [Colab preflight](training/phase0.ipynb)
+
 Flutter client, FastAPI server and Python chess engine. MySQL 8.4 is the only application database, including tests. The integration suite uses a real dedicated MySQL instance. Review the [handoff](STATUS.md), [Arabic roadmap](ROADMAP.md), [session tracker](docs/sessions.csv) and [screen checklist](docs/screens.csv).
 
 [Arabic comparison against the original design files](docs/design-audit-ar.md)

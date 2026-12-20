@@ -17,3 +17,20 @@ build/
 # Generated local training artifacts
 training/local/
 *.pgn.zst
+*.pgn
+*.zst
+*.parquet
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.joblib
+*.npz
+*.pkl
+*.safetensors
+datasets/local/
+models/local/
+training/runs/
+training/checkpoints/
+.ipynb_checkpoints/
+original-project/
