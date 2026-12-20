@@ -43,3 +43,19 @@ python -m training.benchmark_pso training/local/games.json training/local/labels
 ```
 
 Using seed 42, two plies and 250 ms per position, the run completed all 94 held-out positions. The first move matched Stockfish 15.1 at depth eight in 22 positions. The shortlist contained the teacher move in 40. Mean loss was 104.87 centipawns. Median time was 31.99 ms, with a 47.38 ms 95th percentile on the test host. These are pilot measurements on one sample, not a playing-strength rating.
+
+### S59 • Ant colony replies
+
+Feed the same developer JSON to `python -m server.aco`. Each of five
+rounds samples one line per root, favoring captures, checks, promotions
+and reinforced edges. Local pheromone evaporates by 35% per round.
+Only completed rounds count. White maximizes and Black minimizes over
+sampled continuations. A mate in a sampled line can have unsampled
+defenses. This is not a forced mate proof.
+
+Pass `selector=server.aco.recommend` to training.benchmark_pso.benchmark
+with the PSO pilot inputs. At 2 plies, 250 ms, seed 42, all 94 returned,
+16 agreed first and 39 in five, mean teacher loss 163.55 cp, median
+48.23 ms and p95 68.65 ms locally. Capture weighting was adjusted after
+inspecting this pilot (initial mean loss 272.91 cp). Treat these as
+exploratory measurements and use fresh data before deployment.

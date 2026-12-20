@@ -15,7 +15,7 @@ from server.pso import recommend
 from .dataset import positions
 
 
-def benchmark(manifest, labels, depth=2, budget=250):
+def benchmark(manifest, labels, depth=2, budget=250, selector=recommend):
     groups = {}
     for row in csv.DictReader(labels):
         if row["split"] == "test":
@@ -45,7 +45,7 @@ def benchmark(manifest, labels, depth=2, budget=250):
             timeMs=budget,
             seed=manifest["seed"],
         )
-        result = recommend(req)
+        result = selector(req)
         elapsed.append(result["elapsedMs"])
         partial += result["status"] == "partial"
         move = result["bestMove"]
