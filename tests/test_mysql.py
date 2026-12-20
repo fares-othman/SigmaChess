@@ -470,6 +470,56 @@ class MySQLIntegration(TestCase):
                 self.assertEqual(row["flag"], "true")
             self.post(path + "/leave", {}, actor)
 
+    def test_resumable_review(self):
+        from server.reviews import step
+        from tests.test_hybrid import Sample
+
+        a, b = self.account("review"), self.account("outsider")
+        gid = self.post("games", {"mode": "local"}, a)["id"]
+        path = "games/" + gid
+        url = path + "/review"
+        self.post(url, {}, a, 409)
+        for i, uci in enumerate(["e2e4", "e7e5", "g1f3"]):
+            self.post(
+                path + "/moves",
+                dict(uci=uci, commandId=str(i), expectedPly=i, expectedVersion=i),
+                a,
+            )
+        self.post(path + "/local-finish", {"outcome": "draw"}, a)
+        self.post(url, {}, b, 404)
+        with patch("server.inference.configured", return_value=Sample()):
+            self.assertEqual(self.post(url, {}, a)["nextPly"], 1)
+            self.assertTrue(step(Sample(), gid))
+            with patch("server.inference.infer", side_effect=TimeoutError):
+                self.assertTrue(step(Sample(), gid))
+            self.assertEqual(
+                self.post(url, {}, a), {"status": "queued", "nextPly": 2, "plies": 3}
+            )
+            with ThreadPoolExecutor(2) as pool:
+                list(pool.map(lambda _: step(Sample(), gid), range(2)))
+            while step(Sample(), gid):
+                pass
+            self.assertEqual(self.post(url, {}, a)["status"], "done")
+            self.assertFalse(step(Sample(), gid))
+        with db() as c:
+            c.execute(
+                "SELECT position_ply FROM analysis_runs WHERE game_id=%s ORDER BY position_ply",
+                (gid,),
+            )
+            self.assertEqual([r["position_ply"] for r in c.fetchall()], [0, 1, 2])
+
+    def test_empty_review(self):
+        from tests.test_hybrid import Sample
+
+        a = self.account("empty")
+        gid = self.post("games", {"mode": "local"}, a)["id"]
+        path = "games/" + gid
+        self.post(path + "/local-finish", {"outcome": "draw"}, a)
+        with patch("server.inference.configured", return_value=None):
+            self.post(path + "/review", {}, a, 503)
+        with patch("server.inference.configured", return_value=Sample()):
+            self.assertEqual(self.post(path + "/review", {}, a)["status"], "done")
+
     def test_timeout_and_cancel(self):
         a = self.account("timer")
         q = self.post("games", dict(mode="random"), a)

@@ -40,3 +40,14 @@ and the hybrid 6. Mean loss was 124.58 and 105.95 cp respectively.
 Median search time was 104.02 and 24.24 ms. Two starter searches
 returned a shallower result. The hybrid had no timeouts. Timing varies
 by machine. The small mixed result does not justify default promotion.
+
+### S66 • Resumable MySQL analysis per half-move
+
+Set SIGMA_HYBRID_MODEL on both the API and a separate worker running
+python -m server.reviews. Only participants may POST /v1/games/{gid}/review
+for a finished game. Repeat the request to read progress or retry a failed
+job. Empty games finish immediately. The worker uses FOR UPDATE SKIP LOCKED.
+One transaction stores the best line score and advances nextPly. The first
+move is ply 1 and its input position is position_ply 0. A crash rolls the
+transaction back. Scoring the played alternative, classifications and
+the Flutter analysis screen remain separate milestones.
