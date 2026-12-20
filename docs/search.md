@@ -59,3 +59,21 @@ with the PSO pilot inputs. At 2 plies, 250 ms, seed 42, all 94 returned,
 48.23 ms and p95 68.65 ms locally. Capture weighting was adjusted after
 inspecting this pilot (initial mean loss 272.91 cp). Treat these as
 exploratory measurements and use fresh data before deployment.
+
+### S60 • Genetic lines and model identity
+
+`python -m server.ga` reads the same JSON. Each root keeps its backed-up
+line. Five generations use elite donors, single-point crossover and
+mutation, repairing illegal inherited moves against the new position.
+At depth one there is no suffix to evolve. Using the S59 benchmark with
+`selector=server.ga.recommend`, 94/94 returned, 16 first choices, 42 in
+five, mean teacher loss 198.64 cp, median 37.57 ms and p95 55.06 ms.
+These pilot results do not establish playing strength.
+
+`python -m server.ai path/to/model.json < request.json` checks the pilot
+file against the SHA-256 recorded in docs/position-pilot.json before
+running all five independent comparisons. ANN and SVM score the input
+board once each. PSO, ACO and GA each get a fresh fixed evaluator and the
+full requested time budget, so total runtime can exceed one budget.
+Model files remain external. Record new algorithm identifiers in
+server/versions.py when changing their behavior.
