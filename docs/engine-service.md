@@ -16,3 +16,11 @@ active games on all workers. Model identity is recorded on the AI seat.
 Existing starter games keep their original engine. The server randomly
 assigns sides, plays White before returning a Black human's first board
 and deduplicates retried commands. No schema migration is needed.
+
+### S64 • Validate engine replies and enforce game deadlines
+
+The transaction locks the game before inference. Ignore a response with
+the wrong request, version, ply, model or digest. Reject late and illegal
+replies. Recheck the authoritative clock before any move. If time remains
+and a response is unusable, play the first legal UCI in lexical order
+and mark engineFallback in the move event. An expired clock ends play.

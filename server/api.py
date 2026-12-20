@@ -263,7 +263,7 @@ def expire(c, g, seats, b, stamp):
     return False
 
 
-def play(c, g, seats, b, uci, stamp):
+def play(c, g, seats, b, uci, stamp, *, fallback=False):
     side = color(b)
     elapsed = round((stamp - g["turn_started_at"]).total_seconds() * 1000)
     control = CONTROLS[g["time_control_id"] - 1]
@@ -291,6 +291,8 @@ def play(c, g, seats, b, uci, stamp):
         (g["version"], stamp, deadline, gid),
     )
     g["drawBy"] = None
+    if fallback:
+        row["engineFallback"] = True
     record(c, g, "move.accepted", side, row)
     outcome = b.outcome()
     if outcome:
@@ -305,7 +307,8 @@ def sigma(c, g, seats, b):
         budget = max(0, min(2000, remaining - 75))
         seat = seats[color(b)]
         if seat["model_id"] == 1:
-            uci = engine.reply(b.copy(), time_ms=budget).uci()
+            move = engine.reply(b.copy(), time_ms=budget)
+            uci = move.uci() if move and move in b.legal_moves else None
         else:
             model = one(
                 c,
@@ -316,13 +319,14 @@ def sigma(c, g, seats, b):
             if models is None or model["version"] != inference.HYBRID_VERSION:
                 raise HTTPException(503, "Game model unavailable.")
             req = inference.play_request(g, b, budget)
-            reply = inference.infer(req, models)
-            uci = reply.bestMove if reply.status == "ok" else None
-            if not uci or chess.Move.from_uci(uci) not in b.legal_moves:
-                uci = min(m.uci() for m in b.legal_moves)
+            uci = inference.checked_reply(req, models, b)
         stamp = now(c)
         if not expire(c, g, seats, b, stamp):
-            return play(c, g, seats, b, uci, stamp)
+            fallback = uci is None
+            if fallback:
+                # A rejected reply must not strand a live game on the AI turn.
+                uci = min(m.uci() for m in b.legal_moves)
+            return play(c, g, seats, b, uci, stamp, fallback=fallback)
     return b
 
 

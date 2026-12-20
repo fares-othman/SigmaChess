@@ -442,6 +442,34 @@ class MySQLIntegration(TestCase):
                     self.assertEqual(row["version"], HYBRID_VERSION)
                 self.post(path + "/leave", {}, actor)
 
+    def test_rejected_opening_uses_one_recorded_fallback(self):
+        from tests.test_hybrid import Sample
+        from server.inference import infer
+
+        def stale(req, models):
+            return infer(req, models).model_copy(
+                update={"version": req.version + 1, "bestMove": "e2e4"}
+            )
+
+        actor = self.account("stale")
+        with (
+            patch("server.inference.configured", return_value=Sample()),
+            patch("server.api.secrets.randbelow", return_value=1),
+            patch("server.inference.infer", side_effect=stale),
+        ):
+            g = self.post("games", {"mode": "ai"}, actor)
+            path = "games/" + g["id"]
+            self.assertEqual(g["moves"], ["a2a3"])
+            self.assertEqual(self.get(path, actor)["ply"], 1)
+            with db() as c:
+                row = one(
+                    c,
+                    "SELECT JSON_EXTRACT(payload,'$.engineFallback') AS flag FROM game_events WHERE game_id=%s AND event_type='move.accepted'",
+                    (g["id"],),
+                )
+                self.assertEqual(row["flag"], "true")
+            self.post(path + "/leave", {}, actor)
+
     def test_timeout_and_cancel(self):
         a = self.account("timer")
         q = self.post("games", dict(mode="random"), a)

@@ -118,3 +118,29 @@ def play_request(game, board, budget):
         timeMs=int(budget),
         seed=42,
     )
+
+
+def checked_reply(req, models, board):
+    """The caller holds the game row lock through validation and commit."""
+    start = perf_counter()
+    try:
+        result = infer(req, models)
+    except (TimeoutError, ValueError):
+        return None
+    if (
+        result.status != "ok"
+        or result.requestId != req.requestId
+        or result.version != req.version
+        or result.ply != board.ply()
+        or result.modelVersion != HYBRID_VERSION
+        or result.modelSha256 != models.digest
+        or not 0 <= result.elapsedMs <= req.timeMs
+        or (perf_counter() - start) * 1000 > req.timeMs
+        or not result.bestMove
+    ):
+        return None
+    return (
+        result.bestMove
+        if any(m.uci() == result.bestMove for m in board.legal_moves)
+        else None
+    )
