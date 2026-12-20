@@ -40,3 +40,33 @@ class ServiceTest(TestCase):
         r = infer(query(movesUci=["f2f3", "e7e5", "g2g4", "d8h4"]), Sample())
         self.assertEqual(r.status, "terminal")
         self.assertEqual(r.mate.winner, "black")
+
+    def test_stale_or_corrupt_reply_is_discarded(self):
+        from server.inference import checked_reply
+
+        req = query()
+        board = req.position()
+        result = infer(req, Sample())
+        for field, value in [
+            ("requestId", "old"),
+            ("version", 6),
+            ("ply", 1),
+            ("modelSha256", "wrong"),
+            ("modelVersion", "old"),
+            ("bestMove", "e2e5"),
+            ("bestMove", "bad"),
+            ("status", "timeout"),
+            ("elapsedMs", 2300),
+        ]:
+            with (
+                self.subTest(field=field),
+                patch(
+                    "server.inference.infer",
+                    return_value=result.model_copy(update={field: value}),
+                ),
+            ):
+                self.assertIsNone(checked_reply(req, Sample(), board))
+        with patch("server.inference.infer", side_effect=TimeoutError):
+            self.assertIsNone(checked_reply(req, Sample(), board))
+        self.assertEqual(board.ply(), 0)
+        self.assertEqual(checked_reply(req, Sample(), board), result.bestMove)
