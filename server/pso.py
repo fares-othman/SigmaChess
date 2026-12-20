@@ -11,6 +11,7 @@ import chess
 from .classic import evaluateBoard
 from .compare import SearchRequest
 from .search import MATE, Search, _Expired, terminal
+from .versions import VERSIONS
 
 
 @dataclass
@@ -129,6 +130,7 @@ def recommend(req: SearchRequest, limit=5):
     return {
         "requestId": req.requestId,
         "algorithm": "PSO",
+        "modelVersion": VERSIONS["PSO"],
         "status": status,
         "reason": outcome.termination.name.lower() if outcome else None,
         "bestMove": best["move"] if best else None,

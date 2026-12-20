@@ -8,6 +8,7 @@ import chess
 from .classic import evaluateBoard
 from .pso import entry
 from .search import _Expired, terminal
+from .versions import VERSIONS
 
 
 class Lines:
@@ -92,6 +93,7 @@ def run(req, algorithm, generate, limit):
     return {
         "requestId": req.requestId,
         "algorithm": algorithm,
+        "modelVersion": VERSIONS[algorithm],
         "status": status,
         "reason": outcome.termination.name.lower() if outcome else None,
         "bestMove": best.get("move"),

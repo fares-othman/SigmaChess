@@ -1,9 +1,12 @@
 """Inference for independent position models, separate from the live starter."""
 
 import json
+from hashlib import sha256
 from pathlib import Path
+
 import chess
-from .classic import pieceValues, getPieceSquareValue
+
+from .classic import getPieceSquareValue, pieceValues
 
 VERSION = "sigma-position-1"
 
@@ -69,8 +72,12 @@ def dot(a, b):
 
 
 class PositionModels:
-    def __init__(self, path):
-        self.data = json.loads(Path(path).read_text())
+    def __init__(self, path, *, expected_sha256=None):
+        payload = Path(path).read_bytes()
+        self.digest = sha256(payload).hexdigest()
+        if expected_sha256 is not None and self.digest != expected_sha256:
+            raise ValueError("Position model checksum mismatch")
+        self.data = json.loads(payload)
         if self.data["version"] != VERSION:
             raise ValueError("Unsupported position model")
 
