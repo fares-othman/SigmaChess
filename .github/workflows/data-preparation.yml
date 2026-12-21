@@ -26,6 +26,7 @@ jobs:
         run: |
           python -m unittest training.test_phase02 -v
           python -m unittest training.test_phase03_05 -v
+          python -m unittest training.test_phase06_special_positions -v
           python -m unittest training.test_fit_positions -v
       - name: Check preparation scripts
         run: |
